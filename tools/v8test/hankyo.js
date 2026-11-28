@@ -101,7 +101,7 @@ const ROOT=path.join(__dirname,'..','..');const sleep=ms=>new Promise(r=>setTime
   A(typeof o.recent==='number'&&o.recent>=Math.min(o.n,1),'ピックアップは直近1か月の応募を先に入れる ('+o.n+'人中'+o.recent+'人)');
   await pg.evaluate(id=>{try{openSmsDirect615(id)}catch(e){}},o.hit);await sleep(5000);
   A(await pg.evaluate(()=>window.__navs.length===0),'お休み中の人は、初回SMSを押しても開かない');
-  const mw=await pg.evaluate(()=>{var w=window.r800.mailWindow();var days={};window._r616Roster.items.forEach(function(a){if(a.is_test||['京都府','奈良県'].indexOf(a.prefecture)<0||!a.has_fs_history||a.mail_optout===true)return;var d=new Date(Date.parse(a.applied_at)+9*36e5).toISOString().slice(0,10);days[d]=1});var ds=Object.keys(days).sort();return {w:w,oldest:ds[0]}});
+  const mw=await pg.evaluate(()=>{var w=window.r800.mailWindow();var days={};window._r616Roster.items.forEach(function(a){if(a.is_test||['京都府','奈良県'].indexOf(a.prefecture)<0||a.mail_optout===true)return;var d=new Date(Date.parse(a.applied_at)+9*36e5).toISOString().slice(0,10);days[d]=1});var ds=Object.keys(days).sort();return {w:w,oldest:ds[0]}});
   A(mw.w&&mw.w.from===mw.oldest&&mw.w.from<=mw.w.to,'今日のGmailは、いちばん古い応募日から始まる ['+(mw.w&&mw.w.from)+' 〜 '+(mw.w&&mw.w.to)+']');
   A(await pg.evaluate(()=>MF.includeRespInProgress===false),'Gmailは、回答に対応中の人を外す設定');
   { // Gmail: 反響から10日以内の人を宛先から外す・作れたら「送った」と覚える

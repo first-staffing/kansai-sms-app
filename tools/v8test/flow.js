@@ -83,7 +83,7 @@ const ROOT=path.join(__dirname,'..','..');const sleep=ms=>new Promise(r=>setTime
   await pg.evaluate(()=>{window.__mailReqs=[];r800Mail()});await sleep(2500);
   const ml=await pg.evaluate(()=>{var w=r800.mailWindow();var q=(window.__mailReqs||[]).filter(function(r){return r.action==='mailPreviewTargets'}).pop()||{};var f=q.filter||{};return {hash:location.hash,note:!!document.getElementById('r800MailNote'),prefs:(f.prefectures||[]).join(','),fs:f.has_fs_history,from:f.applied_from,to:f.applied_to,top:q.top_n,w:w,created:(window.__mailReqs||[]).filter(function(r){return r.action==='mailCreateDelivery'}).length}});
   A(ml.hash.indexOf('#/mail')===0&&ml.note,'Gmail送信の画面が開き、条件の説明が出る');
-  A(ml.prefs==='京都府,奈良県'&&ml.fs===true,'宛先は京都・奈良のファーストスタッフィング登録者だけ');
+  A(ml.prefs==='京都府,奈良県'&&!ml.fs,'宛先は京都・奈良の応募者 (FS以外の会社も。indeedメールはFSのものだけをサーバーで判定)');
   A(ml.from===ml.w.from&&ml.to===ml.w.to&&ml.top===ml.w.n,'今日の範囲 ('+ml.from+'〜'+ml.to+'・'+ml.top+'人) で対象を確認');
   A(ml.created===0,'開いただけでは送信しない');
   const rot=await pg.evaluate(()=>{var w=r800.mailWindow();return apiCall({action:'mailCreateDelivery',subject:'x',filter:{applied_from:w.from,applied_to:w.to}}).then(function(){var s=JSON.parse(localStorage.getItem('r800mail3'));var sent=s.sent,ratio=s.ratio;var y=new Date(Date.now()+9*36e5-864e5).toISOString().slice(0,10);s.day=y;localStorage.setItem('r800mail3',JSON.stringify(s));var w2=r800.mailWindow();return {sent:sent,ratio:ratio,next:w.next,from2:w2.from,to1:w.to,from1:w.from,n2:w2.n}})});

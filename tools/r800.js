@@ -117,13 +117,38 @@
   var allResp=null; /* 反響画面で読んだ全回答 (あれば) */
   var respIds=function(){
     var r=(typeof state!=="undefined"&&state&&state.responses)||[];
-    var key=r.length+"|"+(allResp?allResp.length:0)+"|"+(r[0]&&r[0].id||"");
+    var key=r.length+"|"+(allResp?allResp.length:0)+"|"+(r[0]&&r[0].id||"")+"|"+(recResp?recResp.length:0);
     if(key===respKey)return respSet;
-    var m={};
-    r.forEach(function(x){if(x&&x.applicant_id)m[x.applicant_id]=1});
-    if(allResp)allResp.forEach(function(x){if(x&&x.applicant_id)m[x.applicant_id]=1});
-    respKey=key;respSet=m;return m;
+    var m={},at={};
+    var put=function(id,v){if(!id)return;m[id]=1;var t=Date.parse(v);if(isFinite(t)&&(!at[id]||t>at[id]))at[id]=t};
+    r.forEach(function(x){if(x)put(x.applicant_id,x.at)});
+    if(allResp)allResp.forEach(function(x){if(x)put(x.applicant_id,x.at)});
+    if(recResp)recResp.forEach(function(x){if(x)put(x.applicant_id,x.at)});
+    respKey=key;respSet=m;respAt=at;return m;
   };
+  /* 反響が来た人には、その日から10日間は配信しない (初回SMS・追いSMS・ピックアップ)。反響一覧からの連絡は別 */
+  var HOLD_DAYS=10,respAt={},recResp=null,recAt=0,recBusy=false;
+  var holdLeft=function(a){ /* あと何日止めるか (0 = 送ってよい) */
+    try{
+      if(!a)return 0;
+      if(!localMode()&&!(window._r6ServerMode&&window._respSync&&window._respSync.ok)&&!recResp)return 0; /* 本物の回答が読めるまでは判定しない (見本の回答で止めない) */
+      respIds();var t=respAt[a.id];if(!t)return 0;
+      var left=Math.min(HOLD_DAYS,HOLD_DAYS-Math.floor((Date.now()-t)/DAY));return left>0?left:0;
+    }catch(e){return 0}
+  };
+  var loadRecResp=function(){ /* 直近の回答500件 (対応済みも含む) を読んでおく。10日以内の反響をもれなく拾うため */
+    try{
+      if(recBusy||!window._r6ServerMode||typeof apiCall!=="function"||!CONFIG.API_URL)return;
+      if(recResp&&Date.now()-recAt<5*60000)return;
+      recBusy=true;
+      apiCall({action:"getResponses",all_senders:true,sort:"recent",limit:500,offset:0}).then(function(res){
+        recBusy=false;recAt=Date.now();
+        recResp=((res&&Array.isArray(res.items))?res.items:[]).map(function(it){return {applicant_id:String(it.applicant_id||""),at:String(it.created_at||"")}});
+        ver++;
+      },function(){recBusy=false});
+    }catch(e){recBusy=false}
+  };
+  try{setInterval(function(){try{if(!document.hidden)loadRecResp()}catch(e){}},4000)}catch(e){}
   var stopCalc=function(a){
     try{if(a.is_test)return true;if(a.mail_optout===true)return true;
       if(statusStage(a.csv_status).terminal)return true;
@@ -229,7 +254,7 @@
         var c={all:list.length,unsent:0,follow:0,full:false},out=[];
         try{c.full=localMode()||(rosterReady()&&applicants===window._r616Roster.items)}catch(e){}
         for(var i=0;i<list.length;i++){
-          var a=list[i],un=(!a.sms_sent||isRe(a))&&!isStop(a),fo=isFollow(a)&&!isRe(a);
+          var a=list[i],hd=holdLeft(a),un=(!a.sms_sent||isRe(a))&&!isStop(a)&&!hd,fo=isFollow(a)&&!isRe(a)&&!hd;
           if(un)c.unsent++;if(fo)c.follow++;
           if(v==="unsent"){if(un||(marked[a.id]&&!marked[a.id].follow))out.push(a)}
           else if(v==="follow"){if(fo||(marked[a.id]&&marked[a.id].follow))out.push(a)}
@@ -302,7 +327,7 @@
         chip("","すべて",c.all)+chip("unsent","まだ送っていない",c.unsent)+chip("follow","追いSMSの対象",c.follow,(c.follow?"hot":""))+'</div>';
       try{if(window._r616Roster&&window._r616Roster.cached)h+='<p class="r800note" id="r800rcNote">前回開いたときの名簿を表示しています。最新に更新中…</p>'}catch(e){}
       if(v==="pick"){
-        h+='<p class="r800note">新しいBOの近くに住んでいる人を、BOの取得日が新しい順 → 距離が近い順に選んでいます（登録元は問いません・送信済みかどうかも問いません）。直近'+PICK.recentSmsDays+'日以内にSMSを送った人と、この'+PICK.restDays+'日間にピックアップした人は外しています。</p>';
+        h+='<p class="r800note">直近1か月に応募した人を多め（約7割）に、新しいBOの近くに住んでいる人を、BOの取得日が新しい順 → 距離が近い順に選んでいます（登録元は問いません・送信済みかどうかも問いません）。反響が来て10日以内の人は外しています。直近'+PICK.recentSmsDays+'日以内にSMSを送った人と、この'+PICK.restDays+'日間にピックアップした人は外しています。</p>';
         if(activeFilters())h+='<p class="r800note warn">ほかの絞り込み（エリア・会社など）が効いているため、一部の人だけを表示しています。</p>';
         if(!localMode()&&!rosterReady()&&!(knReady()&&pk)){h+='<p class="r800note warn">京都・奈良の名簿と案件を読み込み中です。終わると自動で150人が並びます。</p>';knLoad();clearTimeout(decorateList._tm);decorateList._tm=setTimeout(function(){try{if((location.hash||"").indexOf("#/list")===0&&F.r8view==="pick"&&!rosterReady())route()}catch(e){}},1500)}
       }
@@ -330,6 +355,7 @@
         if(d!=null)bits.push('<span class="r800tag'+(d<=3?" hot":"")+'">応募 '+ago(d)+'</span>');
         var n=nearCount(a);if(n>0)bits.push('<span class="r800tag">近くに案件 '+(n>=20?"20件以上":n+"件")+'</span>');
         if(a.sms_sent){var sd=daysSince(lastSent(a));var who=(a._ls&&a._ls.n)?"・"+esc8(a._ls.n):"";if(sd!=null)bits.push('<span class="r800tag sent">送信 '+ago(sd)+who+'</span>')}
+        var hl=holdLeft(a);if(hl)bits.unshift('<span class="r800tag hold">反響あり・配信はあと'+hl+'日お休み</span>');
         if(isRe(a))bits.unshift('<span class="r800tag hot">再登録（前回の送信より後に応募）</span>');
         if(respIds()[a.id])bits.push('<span class="r800tag ok">回答あり</span>');
         if(F.r8view==="pick"&&state.mode==="first"){
@@ -364,6 +390,7 @@
         var card=an.closest("article[data-anchor]");if(!card)return;
         var id=String(card.getAttribute("data-anchor")||"").replace(/^app:/,"");if(!id)return;
         var href=an.getAttribute("href")||"",info={follow:true,k:"follow",t:"追いSMS"};
+        try{var ah=r6161FindApplicant_(id),hh=holdLeft(ah);if(hh){ev.preventDefault();ev.stopPropagation();showToast("この方は反響が来てから10日たっていません（あと"+hh+"日）。連絡は「反響一覧」からお願いします","warn");return}}catch(e){}
         if(/^sms:\+?\d{9,}/.test(href)){if(window.r659Note)window.r659Note(id,info);return}
         ev.preventDefault();
         if(!(window._r6ServerMode&&typeof apiCall==="function")){try{showToast("電話番号が未登録のため、SMSを作成できません","warn")}catch(e){}return}
@@ -727,7 +754,7 @@
       if(!items&&localMode())items=nonTestApplicants().filter(function(a){return a.area===state.area});
       if(items){
         respIds();var u=0,f=0;
-        items.forEach(function(a){if(!a||a.is_test)return;if(!a.sms_sent||isRe(a)){if(!isStop(a))u++}else if(isFollow(a))f++});
+        items.forEach(function(a){if(!a||a.is_test)return;if(holdLeft(a))return;if(!a.sms_sent||isRe(a)){if(!isStop(a))u++}else if(isFollow(a))f++});
         out.unsent=u;out.follow=f;try{if(window._r616Roster&&window._r616Roster.cached)out.stale=true}catch(e){}
         if(window._r6ServerMode)LSS(CNTK,{area:state.area,unsent:u,follow:f,day:today()});
       }else{
@@ -793,8 +820,8 @@
   }catch(e){}
 
   /* ---- 6. 今日のピックアップ (京都・奈良) ---- */
-  var PICK={prefs:["京都府","奈良県"],sms:150,mail:200,cases:7,radius:20,freshDays:92,restDays:7,recentSmsDays:3};
-  var PICKK="r800pick2",MAILK="r800mail2";
+  var PICK={prefs:["京都府","奈良県"],sms:150,mail:200,cases:7,radius:20,freshDays:92,restDays:7,recentSmsDays:3,recentDays:30,recentShare:0.7};
+  var PICKK="r800pick2",MAILK="r800mail3";try{localStorage.removeItem("r800mail2")}catch(e){}
   try{localStorage.removeItem("r800pick");localStorage.removeItem("r800mail")}catch(e){} /* 8.0 が見本データで覚えた分を捨てる */
   var mdOf=function(d){var m=/^\d{4}-(\d{2})-(\d{2})/.exec(String(d||""));return m?(Number(m[1])+"/"+Number(m[2])):""};
   var isOwner=function(){ /* 杉本さんの分だけ出す (ほかの担当者が同じ150人に重ねて送らないように) */
@@ -924,14 +951,20 @@
       var rest={};hist.forEach(function(h){(h.ids||[]).forEach(function(id){rest[id]=1})});
       var cand=[],noPos=0;
       items.forEach(function(a){
-        if(!a||PICK.prefs.indexOf(a.prefecture)<0||isStop(a)||rest[a.id])return;
+        if(!a||PICK.prefs.indexOf(a.prefecture)<0||isStop(a)||rest[a.id]||holdLeft(a))return;
         if(a.sms_sent){var ds=daysSince(lastSent(a));if(ds!=null&&ds<PICK.recentSmsDays)return}
         if(a.lat==null||a.lon==null){noPos++;return}
         var m=matchCases(a);if(!m.length)return;
-        cand.push({id:a.id,acq:m[0].acq,d:m[0].d});
+        var dap=daysSince(appliedOf(a));
+        cand.push({id:a.id,acq:m[0].acq,d:m[0].d,rec:dap!=null&&dap<=PICK.recentDays});
       });
       cand.sort(function(x,y){return x.acq<y.acq?1:(x.acq>y.acq?-1:x.d-y.d)});
-      var out={day:td,area:state.area,sms:cand.slice(0,PICK.sms).map(function(x){return x.id}),pool:cand.length,noPos:noPos,hist:hist};
+      /* 直近1か月に応募した人を多めに (全体の7割まで先に入れ、残りを以前の応募から。足りなければ互いに補う) */
+      var recs=cand.filter(function(x){return x.rec}),olds=cand.filter(function(x){return !x.rec});
+      var nR=Math.min(recs.length,Math.ceil(PICK.sms*PICK.recentShare)),nO=Math.min(olds.length,PICK.sms-nR);
+      if(nR+nO<PICK.sms)nR=Math.min(recs.length,PICK.sms-nO);
+      var chosen=recs.slice(0,nR).concat(olds.slice(0,nO));
+      var out={day:td,area:state.area,sms:chosen.map(function(x){return x.id}),pool:cand.length,recent:nR,noPos:noPos,hist:hist};
       if(!out.sms.length)return out; /* 0人のときは保存しない (名簿や案件が届ききっていない可能性) */
       LSS(PICKK,out);pickMem=out;return out;
     }catch(e){return null}
@@ -977,15 +1010,15 @@
         if(!byDay[d]){byDay[d]=0;days.push(d)}byDay[d]++;
       });
       if(!days.length)return null;
-      days.sort().reverse(); /* 新しい日から */
+      days.sort(); /* 古い応募から順に。最後 (いちばん新しい日) まで行ったら、また古い方に戻る = 全員に満遍なく届く */
       var ratio=(st.ratio>0.2&&st.ratio<=1)?st.ratio:1; /* 条件に合う人のうち、実際に送れる人 (メールあり) の割合。前回の確認結果から覚える */
       var want=Math.ceil(PICK.mail/ratio),start=0;
-      /* 前回の分を送っていれば「その続き」から、送っていなければ「前回と同じところ」から。最後まで行っていたら先頭に戻る */
-      var anchor=(st.area===state.area)?(st.sent?st.next:st.to):"";
-      if(anchor){for(var i=0;i<days.length;i++){if(days[i]<=anchor){start=i;break}}}
+      /* 前回の分を送っていれば「その続き」から、送っていなければ「前回と同じところ」から */
+      var anchor=(st.area===state.area)?(st.sent?st.next:st.from):"";
+      if(anchor){for(var i=0;i<days.length;i++){if(days[i]>=anchor){start=i;break}}}
       var n=0,i2=start;
       while(i2<days.length&&n<want){n+=byDay[days[i2]];i2++}
-      var out={day:td,area:state.area,to:days[start],from:days[i2-1],n:n,ratio:ratio,next:(i2<days.length?days[i2]:""),sent:false};
+      var out={day:td,area:state.area,from:days[start],to:days[i2-1],n:n,ratio:ratio,next:(i2<days.length?days[i2]:""),sent:false,round:(st.round||1)+((st.sent&&!st.next&&st.area===state.area)?1:0)};
       LSS(MAILK,out);return out;
     }catch(e){return null}
   };
@@ -1047,7 +1080,7 @@
       var h='<div class="r800pick"'+(pk?' data-ok="1"':'')+'><h2 class="r633h">今日のピックアップ<small>京都・奈良</small></h2><div class="r800todos">'+
         '<button type="button" class="r800todo pick" onclick="r800View(\'pick\')"><span>SMSを送る人</span><b>'+(sms==null?"…":num(sms))+'<small>'+(sms==null?"":"人")+'</small></b><em>'+(sms==null?"準備中":(left===0?"今日の分は完了":"残り "+num(left)+"人"))+'</em></button>'+
         '<button type="button" class="r800todo pick" onclick="r800Mail()"><span>Gmailを送る人</span><b>'+(w?(w.sent?"済":"約"+num(w.target||Math.round(w.n*w.ratio))):"…")+'<small>'+(w&&!w.sent?"人":"")+'</small></b><em>'+(w?(w.sent?"今日の分は送信済み":"確認して送信"):"準備中")+'</em></button></div>'+
-        '<p class="r800note">'+(pk&&pk.sms.length?'新しいBOの近くの人を、BOの取得日が新しい順 → 近い順に選びました（1人につき案件は最大'+PICK.cases+'件）。':(pk?'今日は条件に合う人が見つかりませんでした。':'京都・奈良の名簿と案件を読み込み中です。終わると自動で出ます。'))+'</p></div>';
+        '<p class="r800note">'+(pk&&pk.sms.length?'直近1か月の応募を多めに、新しいBOの近くの人を、BOの取得日が新しい順 → 近い順に選びました（1人につき案件は最大'+PICK.cases+'件）。':(pk?'今日は条件に合う人が見つかりませんでした。':'京都・奈良の名簿と案件を読み込み中です。終わると自動で出ます。'))+'</p></div>';
       return h;
     }catch(e){return ""}
   };
@@ -1309,6 +1342,8 @@
         try{
           id=String(id||"");
           var a=(typeof r6161FindApplicant_==="function")?r6161FindApplicant_(id):null;
+          var h8=holdLeft(a);
+          if(h8){try{showToast("この方は反響が来てから10日たっていません（あと"+h8+"日）。連絡は「反響一覧」からお願いします","warn")}catch(e){}return}
           if(rosterCached()&&window._r6ServerMode&&a&&!a.sms_sent&&typeof apiCall==="function"){
             if(chk8[id])return;chk8[id]=1;
             var done=false,go=function(){if(done)return;done=true;delete chk8[id];os8.apply(self,args)};
@@ -1342,6 +1377,68 @@
       return r;
     };
   }catch(e){}
+  /* ---- 11. Gmailの予約送信 (8.4): 送るタイミングを「今すぐ / 日時を指定」から選ぶ ----
+     サーバーは以前から予約に対応している (その時刻を過ぎてから、5分おきの自動処理が送る)。画面の入力欄だけ外されていたので戻す */
+  var SC={min:5*60000,max:14*DAY};
+  var scFmt=function(t){try{var d=new Date(t);if(isNaN(d.getTime()))return "";return (d.getMonth()+1)+"/"+d.getDate()+"（"+"日月火水木金土".charAt(d.getDay())+"）"+d.getHours()+":"+("0"+d.getMinutes()).slice(-2)}catch(e){return ""}};
+  var scLocal=function(ms){var d=new Date(ms),f=function(n){return (n<10?"0":"")+n};return d.getFullYear()+"-"+f(d.getMonth()+1)+"-"+f(d.getDate())+"T"+f(d.getHours())+":"+f(d.getMinutes())};
+  var scCheck=function(){
+    var msg="";
+    if(MF.timing==="sched"){
+      var t=MF.when?new Date(MF.when).getTime():NaN;
+      if(!MF.when||!isFinite(t))msg="日時を選んでください";
+      else if(t<Date.now()+SC.min)msg="5分以上先の日時にしてください";
+      else if(t>Date.now()+SC.max)msg="予約は14日先までです";
+    }
+    window._d2SchedInvalid=!!msg;
+    return msg;
+  };
+  var scPaint=function(){
+    try{
+      var box=document.getElementById("r800sc");if(!box)return;
+      var on=MF.timing==="sched",msg=scCheck();
+      var pending=(LSG("r800sched",[])||[]).filter(function(x){return x&&Date.parse(x.at)>Date.now()});
+      box.innerHTML='<h3>送るタイミング</h3><div class="tabs"><button type="button" aria-pressed="'+(!on)+'" onclick="r800Sched(\'now\')">今すぐ送る</button><button type="button" aria-pressed="'+on+'" onclick="r800Sched(\'sched\')">日時を指定して予約</button></div>'+
+        (on?'<input type="datetime-local" id="r800scAt" value="'+esc8(MF.when||"")+'" min="'+scLocal(Date.now()+SC.min)+'" max="'+scLocal(Date.now()+SC.max)+'" onchange="r800SchedAt(this.value)">'+
+          (msg?'<p class="r800note warn">'+msg+'</p>':'<p class="r800note"><b>'+esc8(scFmt(MF.when))+'</b> 以降に送信します（5分おきの自動処理で送るため、数分ずれることがあります）。</p>')+
+          '<p class="r800note">日時を変えたら、もう一度「対象を確認」を押してください。予約したあとは、この画面からは取り消せません。</p>':'')+
+        (pending.length?'<p class="r800note">この端末から予約した配信：'+pending.map(function(x){return esc8(scFmt(x.at))}).join("、")+'</p>':'');
+    }catch(e){}
+  };
+  window.r800Sched=function(v){try{MF.timing=(v==="sched"?"sched":"now");if(MF.timing==="sched"&&!MF.when){var t=new Date(Date.now()+864e5);t.setHours(9,0,0,0);MF.when=scLocal(t.getTime())}scPaint();try{if(typeof testMail==="function"){} }catch(e){} try{r800ScBtn()}catch(e){}}catch(e){}};
+  window.r800SchedAt=function(v){try{MF.when=String(v||"");scPaint();r800ScBtn()}catch(e){}};
+  window.r800ScBtn=function(){ /* 下の「一括送信」ボタンの表示を、予約の状態に合わせる */
+    try{
+      var btn=document.getElementById("r616MailSendBtn");if(!btn)return;
+      var msg=scCheck(),on=MF.timing==="sched";
+      var want=on?(msg?"日時を確認":"予約する（"+scFmt(MF.when)+"）"):"一括送信";
+      if(on||btn.getAttribute("data-r8sc")){if(btn.textContent!==want)btn.textContent=want;btn.setAttribute("data-r8sc",on?"1":"")}
+      if(!on)btn.removeAttribute("data-r8sc");
+    }catch(e){}
+  };
+  try{setInterval(function(){try{if((location.hash||"").indexOf("#/mail")===0&&(MF.timing==="sched"||document.querySelector("#r616MailSendBtn[data-r8sc]")))r800ScBtn()}catch(e){}},700)}catch(e){}
+  window.r800SchedDone=function(at){try{showToast(scFmt(at)+" に送る予約をしました");scPaint();r800ScBtn()}catch(e){}};
+  try{ /* 確認画面の予約日時を読みやすく */
+    var bm8=buildMailConfirmInfo;
+    buildMailConfirmInfo=function(a,b,c,d,e,when){var args=[].slice.call(arguments);try{if(when&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(String(when)))args[5]=scFmt(when)+" 以降"}catch(_){}return bm8.apply(this,args)};
+  }catch(e){}
+  try{
+    var vm8=viewMail;
+    viewMail=function(){
+      var r=vm8.apply(this,arguments);
+      try{
+        var app=document.getElementById("app");
+        if(app&&!document.getElementById("r800sc")){
+          var anchor=[].slice.call(app.querySelectorAll("button")).find(function(b){var oc=b.getAttribute("onclick")||"";return oc.indexOf("checkMailTargets")>=0});
+          var card=document.createElement("div");card.className="card";card.id="r800sc";
+          var host=anchor?(anchor.closest(".card")||anchor.parentNode):null;
+          if(host&&host.parentNode)host.parentNode.insertBefore(card,host);else app.appendChild(card);
+        }
+        scPaint();r800ScBtn();
+      }catch(e){}
+      return r;
+    };
+  }catch(e){}
   /* 回答一覧・掘り起こしを直接開いたとき、サーバーにつながる前の見本データのまま残っていた。つながったら描き直す */
   try{
     var bw={k:"",n:0},bwKey=function(){var rs=window._respSync;return (window._r6ServerMode?"1":"0")+"|"+(rs&&rs.ok?rs.at:"")};
@@ -1357,7 +1454,8 @@
       }catch(e){}
     },500);
   }catch(e){}
-  window.r800={rosterCached:rosterCached,hkSmsBody:hkSmsBody,isRe:isRe,logSend:logSend,tplInfo:tplInfo,isFollow:isFollow,nearCount:nearCount,scoreOf:scoreOf,counts:function(){return counts},renderStats:renderStats,renderHankyo:renderHankyo,pickToday:pickToday,matchCases:matchCases,mailWindow:mailWindow,isOwner:isOwner,kn:function(){return KN},splitAddress:splitAddress,tzToJst:tzToJst};
+  window.r800={holdLeft:holdLeft,rosterCached:rosterCached,hkSmsBody:hkSmsBody,isRe:isRe,logSend:logSend,tplInfo:tplInfo,isFollow:isFollow,nearCount:nearCount,scoreOf:scoreOf,counts:function(){return counts},renderStats:renderStats,renderHankyo:renderHankyo,pickToday:pickToday,matchCases:matchCases,mailWindow:mailWindow,isOwner:isOwner,kn:function(){return KN},splitAddress:splitAddress,tzToJst:tzToJst};
+  try{MF.includeRespInProgress=false}catch(e){} /* 反響が来て対応が終わっていない人には、Gmailを送らない */
   try{warm()}catch(e){}
   try{rcRestore()}catch(e){}
   try{var h0=String(window._r800Hash0||"");if((h0.indexOf("#/hankyo")===0||h0.indexOf("#/stats")===0)&&(location.hash||"")!==h0)history.replaceState(null,"",h0)}catch(e){}

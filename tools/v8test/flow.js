@@ -66,11 +66,11 @@ const ROOT=path.join(__dirname,'..','..');const sleep=ms=>new Promise(r=>setTime
   const home=await pg.evaluate(()=>({pick:!!document.querySelector('.r800pick'),txt:(document.querySelector('.r800pick')||{}).textContent||''}));
   A(home.pick&&/SMSを送る人/.test(home.txt)&&/Gmailを送る人/.test(home.txt),'ホームに「今日のピックアップ」が出る');
   await pg.evaluate(()=>r800View('pick'));await sleep(1800);
-  const pk=await pg.evaluate(()=>{var p=r800.pickToday();var as=p.sms.map(function(id){return r6161FindApplicant_(id)});var keys=as.map(function(a){var m=r800.matchCases(a);return m[0].acq+'|'+('00000'+Math.round(m[0].d*100)).slice(-6)});var ordered=keys.every(function(k,i){if(!i)return true;var p0=keys[i-1].split('|'),p1=k.split('|');return p0[0]>p1[0]||(p0[0]===p1[0]&&p0[1]<=p1[1])});
+  const pk=await pg.evaluate(()=>{var p=r800.pickToday();var as=p.sms.map(function(id){return r6161FindApplicant_(id)});var keys=as.map(function(a){var m=r800.matchCases(a);return m[0].acq+'|'+('00000'+Math.round(m[0].d*100)).slice(-6)});var nR=p.recent||0;var ordered=keys.every(function(k,i){if(!i||i===nR)return true;var p0=keys[i-1].split('|'),p1=k.split('|');return p0[0]>p1[0]||(p0[0]===p1[0]&&p0[1]<=p1[1])}); /* 直近1か月の人 (先頭 nR 人) と、それ以前の人の、それぞれの中で並んでいる */
     return {n:p.sms.length,prefs:as.every(function(a){return a.prefecture==='京都府'||a.prefecture==='奈良県'}),cos:as.map(function(a){return a.source_company}).filter(function(v,i,x){return x.indexOf(v)===i}).length,sent:as.filter(function(a){return a.sms_sent}).length,ordered:ordered,cards:document.querySelectorAll('#app article.card').length,tag:(document.querySelector('#app article.card .r800tag.pick')||{}).textContent||'',first:document.querySelector('#app article.card').getAttribute('data-anchor').slice(4)===p.sms[0],max:Math.max.apply(null,as.map(function(a){return r800.matchCases(a).length}))}});
   A(pk.n>0&&pk.n<=150&&pk.prefs,'ピックアップは京都・奈良だけ・150人まで ('+pk.n+'人)');
   A(pk.cos>=2,'登録元は問わない ('+pk.cos+'社)');A(pk.sent>0,'送信済みの人も入る ('+pk.sent+'人)');
-  A(pk.ordered&&pk.first,'BOの取得日が新しい順 → 近い順に並ぶ');A(/新着BO .*取得・[\d.]+km/.test(pk.tag),'カードに理由が出る ['+pk.tag+']');A(pk.max<=7,'1人につき案件は最大7件');
+  A(pk.ordered&&pk.first,'直近1か月の人が先、それぞれの中は BOの取得日が新しい順 → 近い順');A(/新着BO .*取得・[\d.]+km/.test(pk.tag),'カードに理由が出る ['+pk.tag+']');A(pk.max<=7,'1人につき案件は最大7件');
   const fc=await pg.evaluate(()=>{var p=r800.pickToday();var a=r6161FindApplicant_(p.sms[0]);var m=r800.matchCases(a).map(function(x){return x.id});return {same:JSON.stringify(r622FiveCases_(a))===JSON.stringify(m),n:m.length}});
   A(fc.same&&fc.n>=5,'フォームに載せる案件も同じ決め方 ('+fc.n+'件)');
   const again=await pg.evaluate(()=>{var p1=r800.pickToday().sms.join(',');var a=r6161FindApplicant_(r800.pickToday().sms[0]);a.sms_sent=true;a.sms_last_sent_at=new Date().toISOString();return p1===r800.pickToday().sms.join(',')});
@@ -86,9 +86,9 @@ const ROOT=path.join(__dirname,'..','..');const sleep=ms=>new Promise(r=>setTime
   A(ml.prefs==='京都府,奈良県'&&ml.fs===true,'宛先は京都・奈良のファーストスタッフィング登録者だけ');
   A(ml.from===ml.w.from&&ml.to===ml.w.to&&ml.top===ml.w.n,'今日の範囲 ('+ml.from+'〜'+ml.to+'・'+ml.top+'人) で対象を確認');
   A(ml.created===0,'開いただけでは送信しない');
-  const rot=await pg.evaluate(()=>{var w=r800.mailWindow();return apiCall({action:'mailCreateDelivery',subject:'x',filter:{applied_from:w.from,applied_to:w.to}}).then(function(){var s=JSON.parse(localStorage.getItem('r800mail2'));var sent=s.sent,ratio=s.ratio;var y=new Date(Date.now()+9*36e5-864e5).toISOString().slice(0,10);s.day=y;localStorage.setItem('r800mail2',JSON.stringify(s));var w2=r800.mailWindow();return {sent:sent,ratio:ratio,next:w.next,to2:w2.to,from1:w.from,n2:w2.n}})});
+  const rot=await pg.evaluate(()=>{var w=r800.mailWindow();return apiCall({action:'mailCreateDelivery',subject:'x',filter:{applied_from:w.from,applied_to:w.to}}).then(function(){var s=JSON.parse(localStorage.getItem('r800mail3'));var sent=s.sent,ratio=s.ratio;var y=new Date(Date.now()+9*36e5-864e5).toISOString().slice(0,10);s.day=y;localStorage.setItem('r800mail3',JSON.stringify(s));var w2=r800.mailWindow();return {sent:sent,ratio:ratio,next:w.next,from2:w2.from,to1:w.to,from1:w.from,n2:w2.n}})});
   A(rot.sent===true,'送信したら、その日の分は送信済みになる');
-  A(rot.next?(rot.to2===rot.next&&rot.to2<rot.from1):(rot.to2>=rot.from1),'次の日は続きの人から (前日 〜'+rot.from1+' → 次 '+rot.to2+'〜・'+rot.n2+'人)');
+  A(rot.next?(rot.from2===rot.next&&rot.from2>rot.to1):(rot.from2<=rot.from1),'次の日は続きの人から・最後まで行ったら古い方へ戻る (前日 〜'+rot.to1+' → 次 '+rot.from2+'〜・'+rot.n2+'人)');
   await pg.evaluate(()=>r800MailOff());await sleep(600);
   const off=await pg.evaluate(()=>({note:!!document.getElementById('r800MailNote'),f:mailFilterToServer(MF)}));
   A(!off.note&&!off.f.applied_to,'「この条件を外す」で元に戻る');
@@ -98,7 +98,7 @@ const ROOT=path.join(__dirname,'..','..');const sleep=ms=>new Promise(r=>setTime
     const ctx=await br.createBrowserContext();const pg2=await ctx.newPage();await pg2.setViewport({width:390,height:844,isMobile:true});pg2.on('dialog',d=>d.dismiss());pg2.on('pageerror',e=>res.push('PAGEERR '+e.message));
     await pg2.evaluateOnNewDocument('window.__delay=1500;'+fs.readFileSync(path.join(__dirname,'mock.js'),'utf8'));
     await pg2.goto('http://localhost:8766/#/',{waitUntil:'domcontentloaded'});await sleep(900);
-    const early=await pg2.evaluate(()=>({server:!!window._r6ServerMode,stored:localStorage.getItem('r800pick2'),storedMail:localStorage.getItem('r800mail2'),pickShown:(function(){var e=document.querySelector('.r800pick');return e&&!e.hidden?e.textContent:''})(),todo:[].slice.call(document.querySelectorAll('.r800home .r800todo b')).map(function(b){return b.textContent}).join(',')}));
+    const early=await pg2.evaluate(()=>({server:!!window._r6ServerMode,stored:localStorage.getItem('r800pick2'),storedMail:localStorage.getItem('r800mail3'),pickShown:(function(){var e=document.querySelector('.r800pick');return e&&!e.hidden?e.textContent:''})(),todo:[].slice.call(document.querySelectorAll('.r800home .r800todo b')).map(function(b){return b.textContent}).join(',')}));
     A(!early.server&&!early.stored&&!early.storedMail,'つながる前は、ピックアップを計算も保存もしない');
     A(!/\d/.test(early.pickShown)&&!/\d/.test(early.todo.split(',').slice(0,2).join('')),'つながる前は、見本データの人数を出さない ['+early.todo+']');
     await sleep(9000);

@@ -9,6 +9,22 @@ try{window._r800Hash0=String(location.hash||"")}catch(e){}
   var copy=function(j){try{return (typeof structuredClone==="function")?structuredClone(j):JSON.parse(JSON.stringify(j))}catch(e){return j}};
   postJson_=function(req){
     var a=req&&req.action,k="";
+    /* 8.4 Gmailの予約: 端末の時刻 (YYYY-MM-DDTHH:MM) を、時差のあいまいさが無い形 (世界標準時) に直してから送る。予約できたら控えを残す */
+    try{
+      if(a==="mailCreateDelivery"&&req.scheduled_at){
+        if(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(String(req.scheduled_at))){var dd=new Date(req.scheduled_at);if(!isNaN(dd.getTime()))req.scheduled_at=dd.toISOString()}
+        var pS=p0.apply(this,arguments),at=String(req.scheduled_at),isTest=req.test===true;
+        pS.then(function(j){try{
+          if(isTest||(j&&j.ok===false))return;
+          var L=[];try{L=JSON.parse(localStorage.getItem("r800sched")||"[]")}catch(e){}
+          if(!Array.isArray(L))L=[];
+          if(!L.some(function(x){return x&&x.at===at&&Date.now()-x.made<60000})){L.push({at:at,made:Date.now(),n:(j&&j.data&&j.data.target_count)||null});localStorage.setItem("r800sched",JSON.stringify(L.slice(-20)))}
+          if(typeof MF!=="undefined"){MF.timing="now";MF.when=""}window._d2SchedInvalid=false;
+          try{if(window.r800SchedDone)window.r800SchedDone(at)}catch(e){}
+        }catch(e){}},function(){});
+        infl={};return pS;
+      }
+    }catch(e){}
     if(!a||!READ[a]){if(a&&!/^(get|search|list|ng|preview|mailPreview)/.test(String(a)))infl={};return p0.apply(this,arguments)}
     try{k=JSON.stringify(req)}catch(e){return p0.apply(this,arguments)}
     if(infl[k])return infl[k].then(copy);

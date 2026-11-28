@@ -44,11 +44,12 @@ const ROOT=path.join(__dirname,'..','..');const sleep=ms=>new Promise(r=>setTime
   // 6) 電話の約束順・ホームの「止まっている反響」
   pg=await open('#/hankyo',0);await sleep(9000);
   o=await pg.evaluate(()=>({note:(document.querySelector('.r800hkdue')||{}).innerText||'',c:[].slice.call(document.querySelectorAll('.r800hk')).slice(0,3).map(c=>(c.querySelector('.r800hkd')||{}).className||'none')}));
-  A(/時間を過ぎた人 1名/.test(o.note)&&/今日 1名/.test(o.note),'電話の約束の件数が出る ['+o.note+']');
-  A(/late/.test(o.c[0])&&/today/.test(o.c[1])&&o.c[2]==='none','並び: 過ぎた約束 → 今日の約束 → 約束なし');
+  const lateNight=new Date(Date.now()+9*36e5).getUTCHours()>=21; /* 21時以降は「今日の夜の約束」も過ぎた扱いになる */
+  if(lateNight){A(/時間を過ぎた人 2名/.test(o.note),'電話の約束の件数が出る ['+o.note+']');A(/late/.test(o.c[0])&&/late/.test(o.c[1])&&o.c[2]==='none','並び: 過ぎた約束 → 約束なし (21時以降)')}
+  else{A(/時間を過ぎた人 1名/.test(o.note)&&/今日 1名/.test(o.note),'電話の約束の件数が出る ['+o.note+']');A(/late/.test(o.c[0])&&/today/.test(o.c[1])&&o.c[2]==='none','並び: 過ぎた約束 → 今日の約束 → 約束なし')}
   await pg.evaluate(()=>{location.hash='#/'});await sleep(4000);
   o=await pg.evaluate(()=>(document.querySelector('.r800stuck')||{}).innerText||'');
-  A(/電話の約束を過ぎた反響 1件/.test(o)&&/対応中のまま2日以上/.test(o),'ホームに止まっている反響が出る');
+  A(/電話の約束を過ぎた反響 \d+件/.test(o)&&/対応中のまま2日以上/.test(o),'ホームに止まっている反響が出る');
   await pg.evaluate(()=>document.querySelector('.r800stuck').click());await sleep(1500);
   A(await pg.evaluate(()=>location.hash==='#/hankyo'),'押すと反響一覧へ');
   await pg.close();
@@ -61,11 +62,48 @@ const ROOT=path.join(__dirname,'..','..');const sleep=ms=>new Promise(r=>setTime
   await pg.evaluate(()=>{var a=document.querySelector('#app article[data-anchor="app:A199001"] .r614main a[href^="sms:"]');if(a&&!window.__navs.length){a.addEventListener('click',function(e){e.preventDefault()});a.click()}});await sleep(1200);
   o=await pg.evaluate(()=>({navs:window.__navs.length,modal:/もう一度送りますか/.test(document.body.innerText)}));
   A(!o.modal,'再登録の人には「もう一度送りますか」を出さない');
+  { // 送信済みの人 (再登録ではない) にも確認を出さず、送ったら記録する
+    const sid=await pg.evaluate(()=>{var a=window._r616Roster.items.filter(function(a){return a.sms_sent&&!a.is_test&&!window.r800.isRe(a)&&!window.r800.holdLeft(a)&&a.id!=='A199001'})[0];if(!applicants.find(function(x){return x.id===a.id}))applicants.push(a);window.__navs2=window.__navs.length;try{openSmsDirect615(a.id)}catch(e){}return a.id});
+    await sleep(6500);
+    const so=await pg.evaluate(()=>({modal:/もう一度送りますか/.test(document.body.innerText),navs:window.__navs.length-window.__navs2}));
+    A(!so.modal,'送信済みの人にもう一度送るとき、確認を出さない');
+  }
   await pg.evaluate(()=>__hide(true));await sleep(300);await pg.evaluate(()=>__hide(false));await sleep(1200);
   o=await pg.evaluate(()=>(document.getElementById('r659Bar')||{}).innerText||'');A(/送信済みにします/.test(o),'戻ると記録の帯が出る ['+o.replace(/\n/g,' ')+']');
   await pg.evaluate(()=>{var y=document.querySelector('#r659Bar .r659yes');if(y)y.click()});await sleep(1500);
   o=await pg.evaluate(()=>({server:window.__sentReqs.filter(r=>r.applicant_id==='A199001').length,isRe:window.r800.isRe(r6161FindApplicant_('A199001'))}));
   A(o.server===1&&!o.isRe,'記録され、再登録の対象から外れる (サーバーへ'+o.server+'回)');
+  await pg.close();
+  // 8) Gmailの予約送信
+  pg=await open('#/mail',0);await sleep(8000);
+  A(await pg.evaluate(()=>!!document.getElementById('r800sc')&&MF.timing==='now'),'Gmail画面に「送るタイミング」が出て、初期は「今すぐ」');
+  await pg.evaluate(()=>{r800Sched('sched');r800SchedAt('2020-01-01T09:00')});await sleep(900);
+  o=await pg.evaluate(()=>({inv:window._d2SchedInvalid,btn:document.getElementById('r616MailSendBtn').textContent}));A(o.inv&&/日時を確認/.test(o.btn),'過ぎた日時では送れない ['+o.btn+']');
+  const when=await pg.evaluate(()=>{var t=new Date(Date.now()+864e5);t.setHours(9,0,0,0);var f=function(n){return (n<10?'0':'')+n};var v=t.getFullYear()+'-'+f(t.getMonth()+1)+'-'+f(t.getDate())+'T09:00';r800SchedAt(v);return {v:v,iso:t.toISOString()}});
+  await pg.evaluate(()=>checkMailTargets());await sleep(3500);
+  o=await pg.evaluate(()=>document.getElementById('r616MailSendBtn').textContent);A(/^予約する（/.test(o),'ボタンが「予約する（日時）」になる ['+o+']');
+  await pg.evaluate(()=>document.getElementById('r616MailSendBtn').click());await sleep(3000);
+  o=await pg.evaluate(()=>[].slice.call(document.querySelectorAll('dialog[open],#modal')).map(x=>x.innerText).join(' '));A(/予約日時: \d+\/\d+（.）9:00 以降/.test(o),'確認画面に予約日時が読みやすく出る');
+  await pg.evaluate(()=>{var b=[].slice.call(document.querySelectorAll('dialog[open] button,#modal button')).find(b=>/この内容で送信/.test(b.textContent));if(b)b.click()});await sleep(6000);
+  o=await pg.evaluate(()=>({req:(window.__mailReqs||[]).filter(r=>r.action==='mailCreateDelivery').map(r=>r.scheduled_at),timing:MF.timing,card:document.getElementById('r800sc').innerText}));
+  A(o.req.length===1&&o.req[0]===when.iso,'サーバーへ、時差のあいまいさが無い形で予約日時が届く ['+o.req.join(',')+']');
+  A(o.timing==='now'&&/この端末から予約した配信/.test(o.card),'予約後は「今すぐ」に戻り、予約の控えが出る');
+  await pg.close();
+  // 9) 反響から10日間は配信しない / ピックアップは直近1か月多め / Gmailは古い応募から
+  pg=await open('#/list',0);await sleep(9000);
+  await pg.evaluate(()=>{window.__navs=[];r615NavigateSms_=function(h){window.__navs.push(h)}});
+  o=await pg.evaluate(()=>{var now=Date.now(),hit=null,old=null;(state.responses||[]).forEach(function(r){var t=Date.parse(r.at),a=r6161FindApplicant_(r.applicant_id);if(!a)return;if(now-t<9*864e5&&!hit)hit=a;if(now-t>12*864e5&&!old)old=a});
+    var pk=window.r800.pickToday()||{sms:[]};var held=pk.sms.filter(function(id){return window.r800.holdLeft(r6161FindApplicant_(id))>0}).length;
+    return {hit:hit&&hit.id,left:hit?window.r800.holdLeft(hit):-1,oldLeft:old?window.r800.holdLeft(old):'(該当なし)',held:held,n:pk.sms.length,recent:pk.recent}});
+  A(o.hit&&o.left>0&&o.left<=10,'反響から10日以内の人は「お休み」と判定 (あと'+o.left+'日)');
+  A(o.oldLeft===0||o.oldLeft==='(該当なし)','10日を過ぎた人は送れる ['+o.oldLeft+']');
+  A(o.n>0&&o.held===0,'今日のピックアップに、お休み中の人が入らない ('+o.n+'人中'+o.held+'人)');
+  A(typeof o.recent==='number'&&o.recent>=Math.min(o.n,1),'ピックアップは直近1か月の応募を先に入れる ('+o.n+'人中'+o.recent+'人)');
+  await pg.evaluate(id=>{try{openSmsDirect615(id)}catch(e){}},o.hit);await sleep(5000);
+  A(await pg.evaluate(()=>window.__navs.length===0),'お休み中の人は、初回SMSを押しても開かない');
+  const mw=await pg.evaluate(()=>{var w=window.r800.mailWindow();var days={};window._r616Roster.items.forEach(function(a){if(a.is_test||['京都府','奈良県'].indexOf(a.prefecture)<0||!a.has_fs_history||a.mail_optout===true)return;var d=new Date(Date.parse(a.applied_at)+9*36e5).toISOString().slice(0,10);days[d]=1});var ds=Object.keys(days).sort();return {w:w,oldest:ds[0]}});
+  A(mw.w&&mw.w.from===mw.oldest&&mw.w.from<=mw.w.to,'今日のGmailは、いちばん古い応募日から始まる ['+(mw.w&&mw.w.from)+' 〜 '+(mw.w&&mw.w.to)+']');
+  A(await pg.evaluate(()=>MF.includeRespInProgress===false),'Gmailは、回答に対応中の人を外す設定');
   await pg.close();
   console.log(res.join('\n'));await br.close();srv.close();process.exit(res.some(x=>!/^OK/.test(x))?1:0);
 })();

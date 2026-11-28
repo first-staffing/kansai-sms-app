@@ -104,3 +104,6 @@ body.r800list.r800fold #app .r614filterBottom{padding-top:10px;padding-bottom:10
 .r800stuck{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;width:100%;margin-top:8px;padding:10px 12px;min-height:46px;border-radius:12px;border:1px solid #fecaca;background:#fef2f2;color:#7f1d1d;font-size:13.5px;text-align:left}
 .r800stuck b{color:#b91c1c;font-size:15px}
 .r800stuck i{font-style:normal;margin-left:auto;color:#475569;font-size:12.5px}
+#r800sc input[type=datetime-local]{width:100%;min-height:46px;margin-top:8px;font-size:16px}
+#r800sc .tabs{margin:0}
+.r800tag.hold{background:#e0e7ff;color:#3730a3;border-color:#c7d2fe}

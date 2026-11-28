@@ -1417,6 +1417,14 @@
     }catch(e){}
   };
   try{setInterval(function(){try{if((location.hash||"").indexOf("#/mail")===0&&(MF.timing==="sched"||document.querySelector("#r616MailSendBtn[data-r8sc]")))r800ScBtn()}catch(e){}},700)}catch(e){}
+  window.r800MailExclude=function(){ /* Gmailで外す人: 配信NGの人と、反響から10日以内の人 */
+    try{
+      var items=rosterItems();if(!items)return [];
+      var out=[];
+      for(var i=0;i<items.length&&out.length<3000;i++){var x=items[i];if(!x||x.is_test)continue;var ng=false;try{ng=!!(window.r656IsNg&&window.r656IsNg(x))||!!(window._r656Ng&&window._r656Ng.ids&&window._r656Ng.ids[String(x.id)])}catch(e){}if(ng||holdLeft(x))out.push(String(x.id))}
+      return out;
+    }catch(e){return []}
+  };
   window.r800SchedDone=function(at){try{showToast(scFmt(at)+" に送る予約をしました");scPaint();r800ScBtn()}catch(e){}};
   try{ /* 確認画面の予約日時を読みやすく */
     var bm8=buildMailConfirmInfo;

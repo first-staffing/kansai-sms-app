@@ -104,6 +104,13 @@ const ROOT=path.join(__dirname,'..','..');const sleep=ms=>new Promise(r=>setTime
   const mw=await pg.evaluate(()=>{var w=window.r800.mailWindow();var days={};window._r616Roster.items.forEach(function(a){if(a.is_test||['京都府','奈良県'].indexOf(a.prefecture)<0||!a.has_fs_history||a.mail_optout===true)return;var d=new Date(Date.parse(a.applied_at)+9*36e5).toISOString().slice(0,10);days[d]=1});var ds=Object.keys(days).sort();return {w:w,oldest:ds[0]}});
   A(mw.w&&mw.w.from===mw.oldest&&mw.w.from<=mw.w.to,'今日のGmailは、いちばん古い応募日から始まる ['+(mw.w&&mw.w.from)+' 〜 '+(mw.w&&mw.w.to)+']');
   A(await pg.evaluate(()=>MF.includeRespInProgress===false),'Gmailは、回答に対応中の人を外す設定');
+  { // Gmail: 反響から10日以内の人を宛先から外す・作れたら「送った」と覚える
+    const g=await pg.evaluate(hit=>{var ex=window.r800MailExclude();var w=window.r800.mailWindow();window.__mailReqs=[];
+      return postJson_({action:'mailPreviewTargets',filter:{applied_from:w.from,applied_to:w.to}}).then(function(){return postJson_({action:'mailCreateDelivery',subject:'x',filter:{applied_from:w.from,applied_to:w.to}})}).then(function(){var rq=window.__mailReqs;var st=JSON.parse(localStorage.getItem('r800mail3'));return {ex:ex.length,hasHit:ex.indexOf(hit)>=0,prev:(rq[0].exclude_ids||[]).length,made:(rq[1].exclude_ids||[]).indexOf(hit)>=0,sent:st.sent}})},o.hit);
+    A(g.ex>0&&g.hasHit,'Gmailで外す人に、反響から10日以内の人が入る ('+g.ex+'人)');
+    A(g.prev===g.ex&&g.made,'対象の確認と配信の作成の両方で、同じ人を外して送る');
+    A(g.sent===true,'配信を作れたら、今日の分は送ったと覚える (次は続きから)');
+  }
   await pg.close();
   console.log(res.join('\n'));await br.close();srv.close();process.exit(res.some(x=>!/^OK/.test(x))?1:0);
 })();

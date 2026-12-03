@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.6.0";
+window.APP_VERSION_LABEL = "v8.7.0";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -15142,6 +15142,71 @@ try { r621PaintVersion_(); } catch(e) {}
   var warm=function(){try{if(document.visibilityState!=="visible"||Date.now()-last<240000)return;last=Date.now();fetch(GAS+"?path=form-context&token=warmup0000000000",{method:"GET",mode:"no-cors",credentials:"omit",cache:"no-store"}).catch(function(){})}catch(e){}};
   setTimeout(warm,20000);setInterval(warm,300000);
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")setTimeout(warm,3000)});
+}catch(e){}})();</script>
+<script id="r970sync">/* 8.7.0 (2026-12-03): 特需案件・特需の文面ライブラリを サーバーに保存して PC とスマホで共有する。
+ これまではブラウザ内 (localStorage) だけに保存していたため、PC で作った特需案件がスマホに出なかった。
+ ・変更の見つけ方: 前回サーバーとそろえた時点の中身 (sp970Snap) と比べて変わった案件だけ updated_at を付けて送る
+ ・同じ案件をPCとスマホで直したときは、後から直した方を残す。消した文面は「削除済み」として伝え、ほかの端末からも消える
+ ・入力中 (文字欄にカーソルがある間) は画面を描き直さない (入力中の文字が消えないように) */
+(function(){try{
+  if(typeof state!=="object"||!state)return;
+  var KINDS={
+    campaigns:{get:function(){return state.campaigns||[]},set:function(v){state.campaigns=v;try{LS.set("campaigns",v)}catch(e){}}},
+    bodyLib:{get:function(){return state.bodyLib||[]},set:function(v){state.bodyLib=v;try{LS.set("specialBodyLib",v)}catch(e){}}}
+  };
+  var snap=LS.get("sp970Snap",{});            /* {kind:{id:hash}} 未同期の種類は undefined */
+  var tomb=LS.get("sp970Tomb",{});            /* {kind:[{id,deleted,updated_at}]} 送り切れていない削除 */
+  var OLD="2000-01-01T00:00:00.000Z";
+  function h(x){var o={};Object.keys(x||{}).sort().forEach(function(k){if(k!=="updated_at")o[k]=x[k]});return JSON.stringify(o)}
+  function num(id){var m=String(id||"").match(/(\d+)/);return m?Number(m[1]):0}
+  function order(a){return a.slice().sort(function(x,y){return num(y.id)-num(x.id)})}
+  /* 前回そろえた時点から変わったものを数える (送る必要があるか) */
+  function localChanges(kind){
+    var cur=KINDS[kind].get(),s=snap[kind],now=new Date().toISOString(),out=[],ids={};
+    cur.forEach(function(x){if(!x||!x.id)return;ids[x.id]=1;var hh=h(x);
+      if(!s){if(!x.updated_at)x.updated_at=OLD;out.push(x)}
+      else if(s[x.id]!==hh){x.updated_at=now;out.push(x)}});
+    if(s)Object.keys(s).forEach(function(id){if(!ids[id]){(tomb[kind]=tomb[kind]||[]).push({id:id,deleted:true,updated_at:now});delete s[id]}});
+    return out.concat(tomb[kind]||[]);
+  }
+  function editing(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))}
+  var busy=false,pendingRender=false,lastPull=0;
+  function sync(push){
+    if(busy||!(window.CONFIG&&CONFIG.API_URL))return Promise.resolve();
+    busy=true;
+    var kinds=Object.keys(KINDS),jobs=kinds.map(function(kind){
+      var items=(push||!snap[kind])?localChanges(kind):[];
+      var req={action:"spSync970",kind:kind};if(items.length)req.items=items;
+      return apiCall(req).then(function(r){
+        var arr=(r&&Array.isArray(r.items))?r.items:null;if(!arr)return false;
+        tomb[kind]=[];
+        var live=order(arr.filter(function(x){return x&&x.id&&!x.deleted}));
+        /* 送信中に手元で直された分は手元を優先 (次の同期で送る) */
+        var cur=KINDS[kind].get(),s0=snap[kind]||{},keep={};
+        cur.forEach(function(x){if(x&&x.id&&s0[x.id]!==undefined&&s0[x.id]!==h(x)&&items.every(function(y){return y.id!==x.id}))keep[x.id]=x});
+        live=live.map(function(x){return keep[x.id]||x});
+        var before=JSON.stringify(cur.map(h)),after=JSON.stringify(live.map(h));
+        var ns={};live.forEach(function(x){ns[x.id]=keep[x.id]?(s0[x.id]):h(x)});snap[kind]=ns;
+        if(before!==after){KINDS[kind].set(live);return true}
+        return false;
+      });
+    });
+    return Promise.all(jobs).then(function(ch){
+      LS.set("sp970Snap",snap);LS.set("sp970Tomb",tomb);lastPull=Date.now();
+      if(ch.some(Boolean)){if(state.mode==="special"){if(editing())pendingRender=true;else{try{route()}catch(e){}}}}
+    }).catch(function(e){try{LS.set("sp970Tomb",tomb)}catch(_){}}).then(function(){busy=false});
+  }
+  window.r970Sync=sync;
+  /* 手元の変更を2秒ごとに見て、変わっていれば送る */
+  var lastSig="";
+  setInterval(function(){try{
+    var sig=JSON.stringify([KINDS.campaigns.get().map(h),KINDS.bodyLib.get().map(h)]);
+    if(sig!==lastSig){lastSig=sig;setTimeout(function(){sync(true)},800)}
+    else if(Date.now()-lastPull>60000&&document.visibilityState==="visible")sync(false);
+    if(pendingRender&&!editing()&&state.mode==="special"){pendingRender=false;try{route()}catch(e){}}
+  }catch(e){}},2000);
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")setTimeout(function(){sync(false)},500)});
+  setTimeout(function(){sync(true)},1500);
 }catch(e){}})();</script>
 <style id="r800css">
 /* 8.0 一覧の上: 絞り込みを折りたたむ (たたんでいる間は、エリア・市区町村・会社などの絞り込み欄を隠す) */

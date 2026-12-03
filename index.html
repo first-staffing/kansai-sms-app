@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.9.1";
+window.APP_VERSION_LABEL = "v8.10.0";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -15535,6 +15535,53 @@ body.r973on #app .r618prefCard,body.r973on #app .r660fs,body.r973on #app .prefBa
     };
   }catch(e){}
 }catch(e){try{console.warn("r973",e)}catch(_){}}})();</script>
+<script id="r974test">/* 8.10.0 (2026-12-03): ユーザー指示「テストユーザーっぽいの全部弾いといて」
+ 名前・電話番号・メールがテスト用に見える人を、一覧・特需・おすすめ・追客・掘り起こし・Gmailの宛先候補から外す (サーバーのデータは消さない)。
+ 「テストを表示」に✓を入れたときだけ出す。外した人は window.r974Hidden で確認できる。 */
+(function(){try{
+  var NAME=/テスト|てすと|ﾃｽﾄ|(^|[^a-z])test(\d*)?([^a-z]|$)|dummy|ダミー|だみー|サンプル|さんぷる|sample|確認用|検証|広告|削除用|あああ|いいい|aaa|xxx|ほげ|hoge|ふが|山田\s*太郎|やまだ\s*たろう/i;
+  var MAIL=/^test\d*[@._+\-]|[._+\-]test\d*@|example\.(com|jp|org)|@test\.|dummy|sample@|hoge|aaa@|xxx@/i;
+  function phoneBad(p){
+    var d=String(p||"").normalize("NFKC").replace(/\D/g,"");
+    if(!d)return false;
+    if(/^(\d)\1+$/.test(d))return true;                 /* 00000000000 / 11111111111 */
+    if(/0{6,}|1234567|9876543/.test(d))return true;     /* 090-0000-0000, 連番 */
+    if(/^0(1[29]0|570|800)/.test(d))return true;       /* フリーダイヤル・ナビダイヤル */
+    return false;
+  }
+  function looksTest(it){
+    if(!it)return false;
+    if(it.is_test)return true;
+    var n=String(it.name||"").normalize("NFKC");
+    if(NAME.test(n))return "名前";
+    var e=String(it.email||"").normalize("NFKC");
+    if(e&&MAIL.test(e))return "メール";
+    if(phoneBad(it.phone))return "電話番号";
+    return false;
+  }
+  window.r974LooksTest=looksTest;
+  window.r974Hidden=window.r974Hidden||{};
+  var showTest=function(){try{return typeof F!=="undefined"&&!!F.showTest}catch(e){return false}};
+  var s2l=serverApplicantToLocal;
+  serverApplicantToLocal=function(it){
+    var a=s2l.apply(this,arguments);
+    try{
+      if(!a)return a;
+      var why=looksTest(it)||looksTest(a);
+      if(why){
+        a.is_test=true;
+        window.r974Hidden[a.id]={name:a.name,why:why===true?"テスト登録":why};
+        if(!showTest())return null;
+      }
+    }catch(e){}
+    return a;
+  };
+  try{if(window.__APP_LOGIC__)window.__APP_LOGIC__.serverApplicantToLocal=serverApplicantToLocal}catch(e){}
+  /* 端末に残っている名簿 (サーバーを使わない画面) も同じ判定でテスト扱いにする */
+  try{if(Array.isArray(applicants))applicants.forEach(function(a){var w=looksTest(a);if(w&&!a.is_test){a.is_test=true;window.r974Hidden[a.id]={name:a.name,why:w===true?"テスト登録":w}}})}catch(e){}
+  var isT=isTestApplicant;
+  isTestApplicant=function(a){if(isT(a))return true;try{return !!looksTest(a)}catch(e){return false}};
+}catch(e){try{console.warn("r974",e)}catch(_){}}})();</script>
 <style id="r800css">
 /* 8.0 一覧の上: 絞り込みを折りたたむ (たたんでいる間は、エリア・市区町村・会社などの絞り込み欄を隠す) */
 body.r800list.r800fold #app .r618prefCard,body.r800list.r800fold #app a.bigNavBtn,body.r800list.r800fold #app .r614filterTop,body.r800list.r800fold #app #r618More,body.r800list.r800fold #app .r614filterBottom .r660fs,body.r800list.r800fold #app .r614filterBottom details{display:none!important}

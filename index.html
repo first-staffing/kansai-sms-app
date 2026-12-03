@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.9.0";
+window.APP_VERSION_LABEL = "v8.9.1";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -15508,7 +15508,7 @@ body.r973on #app .r618prefCard,body.r973on #app .r660fs,body.r973on #app .prefBa
       if(!bar||!app.contains(bar)){
         bar=document.createElement("div");bar.id="r973bar";lastSig="";
         /* 見出しのすぐ下 (なければ一番上) */
-        var h=app.querySelector("h2");
+        var h=pg==="list"?app.querySelector("h2"):null;
         var anchor=null;if(h&&h.parentNode===app){anchor=h.nextSibling;while(anchor&&anchor.nodeType===1&&/dbCountLine/.test(anchor.className||""))anchor=anchor.nextSibling}
         if(anchor)app.insertBefore(bar,anchor);else app.insertBefore(bar,app.firstChild);
       }

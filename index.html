@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.8.1";
+window.APP_VERSION_LABEL = "v8.9.0";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -15454,6 +15454,87 @@ try { r621PaintVersion_(); } catch(e) {}
     [].slice.call(app.children).forEach(function(e){if(e===root||e.contains(root))return;var t=e.textContent||"";if(/市区町村で求職者を絞る|登録者だけ表示する|エリア・条件で絞り込む|氏名・電話番号・地域で検索/.test(t)&&t.length<600)e.style.display="none"});
   }catch(e){}},500);
 }catch(e){}})();</script>
+<style id="r973css">
+/* 8.9.0 どの画面でも目立つところに 府県ボタン → その下に ファーストスタッフィング登録者 */
+#r973bar{background:#fff;border:2px solid #1e3a5f;border-radius:16px;padding:10px;margin:8px 0 12px}
+#r973bar .r973prefs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#r973bar .r973prefs button{min-height:52px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fff;color:#1e293b;font-size:16px;font-weight:800;cursor:pointer;padding:4px}
+#r973bar .r973prefs button small{display:block;font-size:11px;font-weight:600;color:#64748b}
+#r973bar .r973prefs button[aria-pressed="true"]{background:#1e3a5f;border-color:#1e3a5f;color:#fff}
+#r973bar .r973prefs button[aria-pressed="true"] small{color:#cbd5e1}
+#r973bar .r973fs{display:block;width:100%;min-height:52px;margin-top:8px;border-radius:12px;border:2px solid #1d4ed8;background:#fff;color:#1d4ed8;font-size:16px;font-weight:800;cursor:pointer}
+#r973bar .r973fs[aria-pressed="true"]{background:#1d4ed8;color:#fff}
+#r973bar .r973note{font-size:12px;color:#64748b;margin-top:6px}
+@media (max-width:520px){#r973bar .r973prefs{grid-template-columns:repeat(3,1fr)}}
+/* 前からある府県カード・登録者ボタンは、新しいバーと重なるので隠す */
+body.r973on #app .r618prefCard,body.r973on #app .r660fs,body.r973on #app .prefBar.bigPrefs{display:none!important}
+</style>
+<script id="r973bar_js">/* 8.9.0 (2026-12-03): ユーザー指示「全部の目立つところに 京都・奈良・大阪・兵庫・滋賀 を選べるボタン、その下にファーストスタッフィングで登録あり」「逆引き以外でも全部」
+ ・応募者一覧のすべての作業 (初回SMS・おすすめ案件・特需SMS・追客・案件から探す・掘り起こし) と Gmail配信 の一番上に同じバーを出す
+ ・一覧は F.pref / F.fsOnly、Gmail配信は MF.prefs / MF.fsOnly を切り替える (今までの絞り込みと同じもの)
+ ・特需SMS は案件からの距離で探すため、読み込んだ対象者をこの府県・登録者で絞って表示する */
+(function(){try{
+  var P=[["","すべて"],["京都府","京都"],["奈良県","奈良"],["大阪府","大阪"],["兵庫県","兵庫"],["滋賀県","滋賀"]];
+  function page(){var h=String(location.hash||"");if(h.indexOf("#/list")===0)return "list";if(h.indexOf("#/mail")===0)return "mail";return ""}
+  function cur(pg){
+    if(pg==="mail"){var ps=(typeof MF!=="undefined"&&MF.prefs)||[];return {pref:ps.length===1?ps[0]:(ps.length?"__multi":""),fs:!!(typeof MF!=="undefined"&&MF.fsOnly)}}
+    return {pref:(typeof F!=="undefined"&&F.pref)||"",fs:!!(typeof F!=="undefined"&&F.fsOnly)};
+  }
+  function cnt(p){try{if(!p)return "";var c=areaPrefCounts(state.area);var n=c&&c.byPref?c.byPref[p]:null;return n?n+"名":""}catch(e){return ""}}
+  window.r973Pref=function(p){
+    try{
+      if(page()==="mail"){MF.prefs=p?[p]:[];try{var al=mailMunisForPrefs(MF.prefs);MF.munis=(MF.munis||[]).filter(function(m){return al.indexOf(m)>=0})}catch(e){}MF.pref="";MF.muni="";route();return}
+      F.pref=p;F.muni="";state.visible=20;try{if(window.state&&state.sp2)state.sp2.want=50}catch(e){}route();
+    }catch(e){}
+  };
+  window.r973Fs=function(){try{if(page()==="mail"){MF.fsOnly=!MF.fsOnly;route();return}F.fsOnly=!F.fsOnly;state.visible=20;route()}catch(e){}};
+  function html(pg){
+    var c=cur(pg);
+    var b='<div class="r973prefs" role="group" aria-label="府県で絞り込み">'+P.map(function(x){var on=(c.pref===x[0]);var n=pg==="list"?cnt(x[0]):"";return '<button type="button" aria-pressed="'+on+'" onclick="r973Pref(\''+x[0]+'\')">'+x[1]+(n?'<small>'+n+'</small>':'')+'</button>'}).join("")+'</div>';
+    b+='<button type="button" class="r973fs" aria-pressed="'+c.fs+'" onclick="r973Fs()">'+(c.fs?"✓ ファーストスタッフィングで登録ありの人だけ（タップで全員に戻す）":"ファーストスタッフィングで登録ありの人だけにする")+'</button>';
+    if(pg==="mail"&&c.pref==="__multi")b+='<p class="r973note">いまは複数の府県を選んでいます（下の欄で選び直せます）。</p>';
+    if(pg==="list"&&typeof state!=="undefined"&&state.mode==="special"&&(c.pref||c.fs))b+='<p class="r973note">特需SMSは、読み込んだ対象者をこの府県・登録者で絞って出しています。</p>';
+    return b;
+  }
+  var pend=false,lastSig="";
+  function put(){
+    pend=false;
+    try{
+      var pg=page(),app=document.getElementById("app");
+      document.body.classList.toggle("r973on",!!pg);
+      if(!pg||!app)return;
+      var bar=document.getElementById("r973bar");
+      var sig=pg+"|"+JSON.stringify(cur(pg))+"|"+(typeof state!=="undefined"?state.mode:"")+"|"+(pg==="list"?P.map(function(x){return cnt(x[0])}).join(","):"");
+      if(!bar||!app.contains(bar)){
+        bar=document.createElement("div");bar.id="r973bar";lastSig="";
+        /* 見出しのすぐ下 (なければ一番上) */
+        var h=app.querySelector("h2");
+        var anchor=null;if(h&&h.parentNode===app){anchor=h.nextSibling;while(anchor&&anchor.nodeType===1&&/dbCountLine/.test(anchor.className||""))anchor=anchor.nextSibling}
+        if(anchor)app.insertBefore(bar,anchor);else app.insertBefore(bar,app.firstChild);
+      }
+      if(sig!==lastSig){bar.innerHTML=html(pg);lastSig=sig}
+    }catch(e){}
+  }
+  function kick(){if(pend)return;pend=true;(window.requestAnimationFrame||setTimeout)(put,30)}
+  var appEl=document.getElementById("app");
+  if(appEl&&window.MutationObserver)new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var t=ms[i].target;if(t&&t.closest&&t.closest("#r973bar"))continue;kick();return}}).observe(appEl,{childList:true,subtree:true});
+  window.addEventListener("hashchange",kick);kick();setInterval(kick,1500);
+  /* 特需SMS: 府県・登録者で対象者を絞る */
+  try{
+    var pf=function(){return (typeof F!=="undefined"&&F)||{}};
+    var wrapList=function(arr){var f=pf();if(!Array.isArray(arr))return arr;if(!f.pref&&!f.fsOnly)return arr;return arr.filter(function(a){return a&&(!f.pref||a.prefecture===f.pref)&&(!f.fsOnly||a.has_fs_history)})};
+    if(typeof specialCandidates==="function"){var _sc=specialCandidates;specialCandidates=function(){return wrapList(_sc.apply(this,arguments))}}
+    var _sv=specialView;
+    specialView=function(){
+      var c=window._r7Special,f=pf();
+      if(c&&Array.isArray(c.items)&&(f.pref||f.fsOnly)){
+        var keep=c.items,kt=c.total;c.items=wrapList(keep);var dropped=keep.length-c.items.length;if(c.total!=null)c.total=Math.max(c.items.length,c.total-dropped);
+        try{return _sv.apply(this,arguments)}finally{c.items=keep;c.total=kt}
+      }
+      return _sv.apply(this,arguments);
+    };
+  }catch(e){}
+}catch(e){try{console.warn("r973",e)}catch(_){}}})();</script>
 <style id="r800css">
 /* 8.0 一覧の上: 絞り込みを折りたたむ (たたんでいる間は、エリア・市区町村・会社などの絞り込み欄を隠す) */
 body.r800list.r800fold #app .r618prefCard,body.r800list.r800fold #app a.bigNavBtn,body.r800list.r800fold #app .r614filterTop,body.r800list.r800fold #app #r618More,body.r800list.r800fold #app .r614filterBottom .r660fs,body.r800list.r800fold #app .r614filterBottom details{display:none!important}

@@ -14202,7 +14202,7 @@ smsRecipientName=function(name){var r=prev(name);if(r==="\u3054\u767B\u9332\u800
       var h=prev.apply(this,arguments);
       try{MF.companies=[]}catch(e){}
       return String(h).replace(/<label>会社（応募元）<\/label><div class="flex r616cos">[\s\S]*?<\/div>/,
-        '<label>会社（応募元）</label><div class="flex r616cos"><span class="badge">ファーストスタッフィングのみ（Gmailは FS に登録されたメールアドレスだけに送ります）</span></div>');
+        '<label>会社（応募元）</label><div class="flex r616cos"><span class="badge">送れるのは「ファーストスタッフィングに登録されたメール（Indeedのメールも可）」か「他社で登録された通常のメール（gmail・携帯など）」の人です。他社経由のIndeedなどのメールには送りません</span></div>');
     };
   }
 }catch(e){}})();</script>
@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.10.0";
+window.APP_VERSION_LABEL = "v8.10.1";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 

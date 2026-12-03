@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.12.0";
+window.APP_VERSION_LABEL = "v8.12.1";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -15602,6 +15602,28 @@ body.r973on #app .r618prefCard,body.r973on #app .r660fs,body.r973on #app .prefBa
       run(d.files.map(function(f){return {name:String(f.name||"refo.csv").replace(/[\\\/:*?"<>|]/g,""),text:String(f.text||""),n:Number(f.n||0)}}),d.label||"").then(function(r){done[id]={state:r.ok?"done":"error",msg:r.msg};reply(done[id])});
     }catch(e){}
   });
+  /* 8.12.1: refo のブックマークは、データを圧縮してこのアプリのURLの # の後ろに付けて開く (同じタブで開くので、iPhoneでも止まらない)。
+     読んだらURLから消す (履歴に残さない)。同じデータは2回取り込まない */
+  function b64u(s){s=String(s).replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+  async function fromHash(h){
+    h=String(h||"").replace(/^#/,"");if(h.indexOf("r976=")!==0)return;
+    var raw=h.slice(5),pl=null;
+    try{var st=new Blob([b64u(raw)]).stream().pipeThrough(new DecompressionStream("deflate-raw"));pl=JSON.parse(await new Response(st).text())}catch(e){bar("refoから届いたデータを読めませんでした（"+String(e&&e.message||e)+"）","ng");return}
+    if(!pl||!Array.isArray(pl.files)||!pl.files.length)return;
+    var id=String(pl.id||"");var seen=[];try{seen=JSON.parse(localStorage.getItem("r976seen")||"[]")}catch(e){}
+    if(id&&seen.indexOf(id)>=0){bar("このrefoのデータは取り込み済みです","ok");return}
+    try{seen.push(id);localStorage.setItem("r976seen",JSON.stringify(seen.slice(-30)))}catch(e){}
+    for(var i=0;i<80&&!(typeof apiCall==="function"&&typeof previewImport==="function"&&document.getElementById("app"));i++)await sleep(250);
+    await sleep(1500);
+    run(pl.files.map(function(f){return {name:String(f.name||"refo.csv").replace(/[\\\/:*?"<>|]/g,""),text:String(f.text||""),n:Number(f.n||0)}}),pl.label||"");
+  }
+  window.r976FromHash=fromHash;/* テスト用 */
+  try{
+    var gs=window.google&&google.script;
+    if(gs&&gs.url&&typeof gs.url.getLocation==="function"){
+      gs.url.getLocation(function(loc){try{var h=(loc&&loc.hash)||"";if(String(h).replace(/^#/,"").indexOf("r976=")===0){try{gs.history.replace(null,null,"")}catch(e){}fromHash(h)}}catch(e){}});
+    }
+  }catch(e){}
   /* 開いてくれた refo の画面へ「準備できた」を知らせる (中身は送らない) */
   var t0=Date.now();
   (function hello(){try{var op=window.top&&window.top.opener;if(op&&typeof apiCall==="function")op.postMessage({type:"r976ready"},"*")}catch(e){}if(Date.now()-t0<120000)setTimeout(hello,1500)})();

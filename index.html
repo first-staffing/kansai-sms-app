@@ -770,7 +770,7 @@ function viewList(){if(!window._smsSegFilter){try{const sh=JSON.parse(sessionSto
  if(state.mode==="special")body=specialView(list);
  else if(state.mode==="reverse")body=reverseView(list);
  else if(state.mode==="dig")body=digView(list);
- else body=`<p class="small"><span id="listTotal">絞込 ${list.length}件</span>／表示 ${slice.length}件／送信済み ${areaSummary(state.area).loading?"読み込み中…":areaSummary(state.area).sent+"名"}（応募日新しい順・20件ずつ追加）</p>`+slice.map(a=>cardHtml(a)).join("")+(list.length>state.visible?`<button class="primary" style="width:100%" onclick="state.visible+=20;route()">さらに20件表示</button>`:"")+(list.length===0?`<div class="card">0件です。理由: 現在の絞り込み条件に一致しません。<button onclick="clearF()">条件を全クリア</button></div>`:"");
+ else body=`<p class="small"><span id="listTotal">絞込 ${list.length}件</span>／表示 ${slice.length}件／送信済み ${areaSummary(state.area).loading?"読み込み中…":areaSummary(state.area).sent+"名"}（${F.sortOld?"応募日の古い順":"応募日新しい順"}・20件ずつ追加）</p>`+slice.map(a=>cardHtml(a)).join("")+(list.length>state.visible?`<button class="primary" style="width:100%" onclick="state.visible+=20;route()">さらに20件表示</button>`:"")+(list.length===0?`<div class="card">0件です。理由: 現在の絞り込み条件に一致しません。<button onclick="clearF()">条件を全クリア</button></div>`:"");
  $("#app").innerHTML=`<h2 class="oldH">応募者SMS一覧・関西</h2><p class="dbCountLine">関西全体のDB ${areaSummary(state.area).loading?"読み込み中…":areaSummary(state.area).total+"名"} ／ SMS送信対象 ${areaSummary(state.area).loading?"読み込み中…":areaSummary(state.area).smsTarget+"名"}</p><div class="tabs" role="group" aria-label="モード">${MODES.filter(([k])=>k!=="reverse").map(([k,v])=>`<button aria-pressed="${state.mode===k}" onclick="state.mode='${k}';state.visible=20;route()">${v}</button>`).join("")}<a class="btn" href="#/mail">Gmail配信</a></div><a class="bigNavBtn" href="#/list" onclick="state.mode='reverse';state.visible=20;route()">案件から近くの求職者を探す</a>`+(window._smsSegFilter?`<div class="notice">掘り起こしから引き継ぎ: セグメント「${esc(window._smsSegFilter)}」で絞り込み中 <button onclick="window._smsSegFilter='';try{sessionStorage.removeItem('smsHandoff')}catch(e){};route()">解除</button></div>`:"")+filterBar(list)+body}
 function cardHtml(a){const age=ageOf(a.birth_date);let extra="";
  if(state.mode==="first"){const tpl=smsModes.find(m=>m.id===smsModeId)||smsModes[0];const full=personalize(tpl.body,a).replace("{不足ヒヤリング}",missingHearing(a));try{rememberSmsBody(a.id,full,[])}catch(e){}extra=`<div class="flex" style="margin-top:8px">${isOptoutForSms(a)?optoutSmsBadge(a):`<a class="btn primary" href="${smsLink(a.phone,full,(tpl.id==="registration_compact"?"first_compact":"first"))}">SMS作成を開く（端末の作成画面）</a>`}<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" ${a.sms_sent?"checked":""} ${isOptoutForSms(a)?"disabled":""} onchange="markSms('${a.id}',this.checked)">送信済み（明示操作で記録）</label></div><p class="small">リンクを開いただけでは送信済みになりません。本文は「SMS作成を開く」から端末の作成画面で確認できます。</p>`}
@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.10.1";
+window.APP_VERSION_LABEL = "v8.11.0";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -15490,7 +15490,7 @@ body.r973on #app .r618prefCard,body.r973on #app .r660fs,body.r973on #app .prefBa
   window.r973Fs=function(){try{if(page()==="mail"){MF.fsOnly=!MF.fsOnly;route();return}F.fsOnly=!F.fsOnly;state.visible=20;route()}catch(e){}};
   function html(pg){
     var c=cur(pg);
-    var b='<div class="r973prefs" role="group" aria-label="府県で絞り込み">'+P.map(function(x){var on=(c.pref===x[0]);var n=pg==="list"?cnt(x[0]):"";return '<button type="button" aria-pressed="'+on+'" onclick="r973Pref(\''+x[0]+'\')">'+x[1]+(n?'<small>'+n+'</small>':'')+'</button>'}).join("")+'</div>';
+    var b=(typeof window.r975Html==="function"?window.r975Html(pg):"")+'<div class="r973prefs" role="group" aria-label="府県で絞り込み">'+P.map(function(x){var on=(c.pref===x[0]);var n=pg==="list"?cnt(x[0]):"";return '<button type="button" aria-pressed="'+on+'" onclick="r973Pref(\''+x[0]+'\')">'+x[1]+(n?'<small>'+n+'</small>':'')+'</button>'}).join("")+'</div>';
     b+='<button type="button" class="r973fs" aria-pressed="'+c.fs+'" onclick="r973Fs()">'+(c.fs?"✓ ファーストスタッフィングで登録ありの人だけ（タップで全員に戻す）":"ファーストスタッフィングで登録ありの人だけにする")+'</button>';
     if(pg==="mail"&&c.pref==="__multi")b+='<p class="r973note">いまは複数の府県を選んでいます（下の欄で選び直せます）。</p>';
     if(pg==="list"&&typeof state!=="undefined"&&state.mode==="special"&&(c.pref||c.fs))b+='<p class="r973note">特需SMSは、読み込んだ対象者をこの府県・登録者で絞って出しています。</p>';
@@ -15504,7 +15504,7 @@ body.r973on #app .r618prefCard,body.r973on #app .r660fs,body.r973on #app .prefBa
       document.body.classList.toggle("r973on",!!pg);
       if(!pg||!app)return;
       var bar=document.getElementById("r973bar");
-      var sig=pg+"|"+JSON.stringify(cur(pg))+"|"+(typeof state!=="undefined"?state.mode:"")+"|"+(pg==="list"?P.map(function(x){return cnt(x[0])}).join(","):"");
+      var sig=pg+"|"+JSON.stringify(cur(pg))+"|"+(typeof window.r975Sig==="function"?window.r975Sig(pg):"")+"|"+(typeof state!=="undefined"?state.mode:"")+"|"+(pg==="list"?P.map(function(x){return cnt(x[0])}).join(","):"");
       if(!bar||!app.contains(bar)){
         bar=document.createElement("div");bar.id="r973bar";lastSig="";
         /* 見出しのすぐ下 (なければ一番上) */
@@ -15535,6 +15535,123 @@ body.r973on #app .r618prefCard,body.r973on #app .r660fs,body.r973on #app .prefBa
     };
   }catch(e){}
 }catch(e){try{console.warn("r973",e)}catch(_){}}})();</script>
+<style id="r975css">
+#r973bar .r975row{display:flex;gap:6px;margin-bottom:6px}
+#r973bar .r975row button{flex:1;min-height:44px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fff;color:#1e293b;font-size:15px;font-weight:800;cursor:pointer;padding:4px}
+#r973bar .r975row button[aria-pressed="true"]{background:#0f766e;border-color:#0f766e;color:#fff}
+#r973bar .r975per{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:6px}
+#r973bar .r975per button{min-height:44px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fff;color:#1e293b;font-size:14px;font-weight:800;cursor:pointer;padding:2px}
+#r973bar .r975per button[aria-pressed="true"]{background:#0f766e;border-color:#0f766e;color:#fff}
+#r973bar .r975lbl{font-size:12px;font-weight:700;color:#475569;margin:2px 0 4px}
+#r973bar .r975cus{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+#r973bar .r975cus input{flex:1;min-width:130px;min-height:42px;font-size:15px;border-radius:10px;border:1.5px solid #0f766e;padding:4px 8px}
+#r973bar .r975sep{border:0;border-top:1px dashed #cbd5e1;margin:8px 0}
+@media (max-width:520px){#r973bar .r975per{grid-template-columns:repeat(4,1fr)}}
+</style>
+<script id="r975sortper_js">/* 8.11.0 (2026-12-03): ユーザー指示「応募日の期間をもっと簡単に選べるように。エリア選択の上に 新しい順・古い順／期間選択 → 京都 奈良… → ファーストスタッフィングで登録あり」「Gmail送信にも」
+ ・応募者一覧: 並び順 (F.sortOld) と応募日の期間 (F.from/F.to) をワンタップで切り替え。サーバー取得時の古い順は、新しい順の一覧の最後のページから取って逆に並べる
+ ・Gmail配信: 応募日の期間 (MF.r975from/MF.r975to) をサーバーの applied_from/applied_to と端末側の対象計算の両方に反映。
+   Gmail の「上から何人」は、サーバーが応募日の新しい順で決めるため、古い順はこの画面では選べない (説明を出す) */
+(function(){try{
+  var PER=[["","全部"],["0","今日"],["3","3日"],["7","7日"],["30","30日"],["90","90日"],["c","期間を選ぶ"]];
+  function pg(){var h=String(location.hash||"");if(h.indexOf("#/list")===0)return "list";if(h.indexOf("#/mail")===0)return "mail";return ""}
+  function esc5(x){return String(x==null?"":x).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function st(p){
+    if(p==="mail"){var m=(typeof MF!=="undefined"&&MF)||{};return {per:m.r975per||"",from:m.r975from||"",to:m.r975to||"",old:false}}
+    var f=(typeof F!=="undefined"&&F)||{};
+    var per=f.r975per||"";
+    /* 下の「絞り込み」欄で日付が入れられた場合も、ここに映す */
+    if(!per&&(f.from||f.to))per="c";if(!per&&f.preset==="today")per="0";if(!per&&f.preset==="7d")per="7";
+    return {per:per,from:f.from||"",to:f.to||"",old:!!f.sortOld};
+  }
+  window.r975Sig=function(p){return JSON.stringify(st(p))};
+  window.r975Html=function(p){
+    var s=st(p),b="";
+    if(p==="list"){
+      b+='<div class="r975lbl">並び順（応募日）</div><div class="r975row" role="group" aria-label="並び順">'+
+        '<button type="button" aria-pressed="'+(!s.old)+'" onclick="r975Sort(false)">新しい順</button>'+
+        '<button type="button" aria-pressed="'+s.old+'" onclick="r975Sort(true)">古い順</button></div>';
+    }
+    b+='<div class="r975lbl">応募日の期間'+(p==="mail"?'（Gmailは応募日の新しい人から送ります）':'')+'</div><div class="r975per" role="group" aria-label="応募日の期間">'+
+      PER.map(function(x){return '<button type="button" aria-pressed="'+(s.per===x[0])+'" onclick="r975Per(\''+x[0]+'\')">'+x[1]+'</button>'}).join("")+'</div>';
+    if(s.per==="c")b+='<div class="r975cus"><input type="date" aria-label="応募日 いつから" value="'+esc5(s.from)+'" onchange="r975Date(\'from\',this.value)"><span>〜</span><input type="date" aria-label="応募日 いつまで" value="'+esc5(s.to)+'" onchange="r975Date(\'to\',this.value)"></div>';
+    else if(s.from)b+='<p class="r973note">応募日 '+esc5(s.from)+' 〜 '+esc5(s.to||"今日")+' の人</p>';
+    return b+'<hr class="r975sep">';
+  };
+  function rangeFor(k){if(k===""||k==="c")return null;var n=Number(k);return {from:mailDateDaysAgo(n),to:n===0?todayStr():""}}
+  function after(p){
+    try{
+      if(p==="mail"){try{delete MF.r8from;delete MF.r8to;if(MF.r8prevTop){MF.topN=MF.r8prevTop;delete MF.r8prevTop}var n=document.getElementById("r800MailNote");if(n)n.remove()}catch(e){}invalidateMailTargets();route();try{updateMailLive()}catch(e){}return}
+      state.visible=20;route();
+    }catch(e){}
+  }
+  window.r975Sort=function(old){try{F.sortOld=!!old;after("list")}catch(e){}};
+  window.r975Per=function(k){
+    try{
+      var p=pg(),r=rangeFor(k);
+      if(p==="mail"){
+        if(k==="c"){MF.r975per="c";MF.r975from=MF.r975from||"";MF.r975to=MF.r975to||""}
+        else{MF.r975per=k;MF.r975from=r?r.from:"";MF.r975to=r?r.to:""}
+        MF.appliedDays="";after("mail");return;
+      }
+      F.preset="";
+      if(k==="c"){F.r975per="c"}
+      else{F.r975per=k;F.from=r?r.from:"";F.to=r?r.to:""}
+      after("list");
+    }catch(e){}
+  };
+  window.r975Date=function(which,v){
+    try{
+      var p=pg();
+      if(p==="mail"){MF.r975per="c";MF[which==="from"?"r975from":"r975to"]=v||"";after("mail");return}
+      F.preset="";F.r975per="c";F[which]=v||"";after("list");
+    }catch(e){}
+  };
+  /* 一覧: 古い順 (端末の並び替えを最後に逆にする) */
+  try{
+    var fc=filteredCompute;
+    filteredCompute=function(){var r=fc.apply(this,arguments);try{if(typeof F!=="undefined"&&F.sortOld&&Array.isArray(r))return r.slice().reverse()}catch(e){}return r};
+  }catch(e){}
+  /* 一覧 (サーバー取得): 古い順は、新しい順の一覧の最後のページから取る */
+  try{
+    if(typeof fetchApplicantPageR6_==="function"){
+      var fp=fetchApplicantPageR6_;
+      fetchApplicantPageR6_=function(want){
+        if(!(typeof F!=="undefined"&&F.sortOld))return fp.apply(this,arguments);
+        var filter=serverFilterForList_(),ps=50;
+        return apiCall({action:"searchApplicants",filter:filter,page:1,page_size:1}).then(function(res){
+          var total=(res&&typeof res.total==="number")?res.total:0;
+          if(!total)return {items:[],total:0};
+          var startIdx=Math.max(0,total-want-20);/* テスト等で弾かれる分の余裕 */
+          var first=Math.floor(startIdx/ps)+1,last=Math.ceil(total/ps),raw=[];
+          var step=function(pgNo){
+            if(pgNo>last)return Promise.resolve();
+            return apiCall({action:"searchApplicants",filter:filter,page:pgNo,page_size:ps}).then(function(r){
+              (r&&Array.isArray(r.items)?r.items:[]).forEach(function(it){raw.push(it)});return step(pgNo+1)});
+          };
+          return step(first).then(function(){
+            var items=[];raw.reverse().forEach(function(it){var a=serverApplicantToLocal(it);if(a)items.push(a)});
+            return {items:items.slice(0,want),total:total};
+          });
+        });
+      };
+    }
+  }catch(e){}
+  /* Gmail: 期間をサーバーへ渡す */
+  try{
+    var mfs=mailFilterToServer;
+    mailFilterToServer=function(mf){var f=mfs.apply(this,arguments);try{var m=mf||MF;if(m.r975from)f.applied_from=m.r975from;if(m.r975to)f.applied_to=m.r975to}catch(e){}return f};
+    var cmt=computeMailTargets;
+    computeMailTargets=function(pool,filters,topN,recCount){
+      try{var m=filters||MF;if((m.r975from||m.r975to)&&Array.isArray(pool)){pool=pool.filter(function(a){var d=appliedDay(a);return d&&(!m.r975from||d>=m.r975from)&&(!m.r975to||d<=m.r975to)})}}catch(e){}
+      return cmt.call(this,pool,filters,topN,recCount);
+    };
+    var msn=mailSnapshot;
+    mailSnapshot=function(){var x=msn.apply(this,arguments);try{if(MF.r975from||MF.r975to)x+="|r975:"+MF.r975from+"~"+MF.r975to}catch(e){}return x};
+    var mth=mailTagsHtml;
+    mailTagsHtml=function(){var t=mth.apply(this,arguments);try{if(MF.r975from||MF.r975to)t.push("応募日: "+(MF.r975from||"はじめ")+"〜"+(MF.r975to||"今日"))}catch(e){}return t};
+  }catch(e){}
+}catch(e){try{console.warn("r975",e)}catch(_){}}})();</script>
 <script id="r974test">/* 8.10.0 (2026-12-03): ユーザー指示「テストユーザーっぽいの全部弾いといて」
  名前・電話番号・メールがテスト用に見える人を、一覧・特需・おすすめ・追客・掘り起こし・Gmailの宛先候補から外す (サーバーのデータは消さない)。
  「テストを表示」に✓を入れたときだけ出す。外した人は window.r974Hidden で確認できる。 */

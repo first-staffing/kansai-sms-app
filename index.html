@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.13.0";
+window.APP_VERSION_LABEL = "v8.13.1";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -15577,19 +15577,23 @@ body.r973on #app .r618prefCard,body.r973on #app .r660fs,body.r973on #app .prefBa
          同じ内容は client_op_id (内容から作る番号) でサーバーが重複を弾くので、2回押しても二重にならない */
       for(var w=0;w<60&&!(typeof apiCall==="function"&&typeof mapRows==="function"&&typeof importRowToServer==="function");w++)await sleep(250);
       function h32(t){var x=5381;for(var i=0;i<t.length;i++)x=((x<<5)+x+t.charCodeAt(i))|0;return (x>>>0).toString(36)}
-      var jobs=[];
+      /* 8.13.1: 1社ずつ送ると、そのたびにサーバーの取り込み処理と順番待ちになり遅い。全社分をまとめて1回 (5,000行ずつ) で渡す */
+      var all=[],alltext="";
       files.forEach(function(f){
         var mapped=mapRows(parseCsvText(f.text),String(f.name||"").replace(/\.csv$/i,""));
-        var srows=mapped.map(function(r){return importRowToServer(r)});
-        var op="OPR"+h32(f.text)+"_"+srows.length;
-        for(var s0=0,seq=0;s0<srows.length;s0+=500,seq++)jobs.push({file:f.name,n:Math.min(500,srows.length-s0),req:{action:"importEnqueue",file_name:f.name,kind:"applicants",target_area:(typeof state!=="undefined"&&state.area)||"kansai",rows:srows.slice(s0,s0+500),client_op_id:op,chunk_seq:seq}});
+        mapped.forEach(function(r){all.push(importRowToServer(r))});
+        alltext+=f.text;
       });
+      var fname="refo_"+String(label||"").replace(/^refo\s*/,"").replace(/[\/:*?"<>|\s]/g,"")+".csv";
+      var op="OPR"+h32(alltext)+"_"+all.length;
+      var jobs=[];
+      for(var s0=0,seq=0;s0<all.length;s0+=5000,seq++)jobs.push({file:fname,n:Math.min(5000,all.length-s0),req:{action:"importEnqueue",file_name:fname,kind:"applicants",target_area:(typeof state!=="undefined"&&state.area)||"kansai",rows:all.slice(s0,s0+5000),client_op_id:op,chunk_seq:seq}});
       var okN=0,rowsN=0,fails=[];
+      bar("refoから届いた "+files.length+"社・"+total+"人分をサーバーに登録中…（1分ほどかかることがあります）");
       for(var j=0;j<jobs.length;j++){
         var sent=false,lastE=null;
-        for(var t=0;t<4&&!sent;t++){try{await apiCall(jobs[j].req);sent=true}catch(e){lastE=e;await sleep(1500*(t+1))}}
-        if(sent){okN++;rowsN+=jobs[j].n}else fails.push(jobs[j].file+"："+String(lastE&&lastE.message||lastE));
-        bar("refoから届いた "+files.length+"社・"+total+"人分をサーバーに登録中… "+(j+1)+" / "+jobs.length);
+        for(var t=0;t<4&&!sent;t++){try{await apiCall(jobs[j].req);sent=true}catch(e){lastE=e;await sleep(2000*(t+1))}}
+        if(sent){okN++;rowsN+=jobs[j].n}else fails.push(String(lastE&&lastE.message||lastE));
       }
       if(fails.length)throw new Error("登録できなかった分があります（"+fails.join(" / ")+"）。もう一度ブックマークを押すと、残りだけ登録されます");
       var msg="サーバーに登録しました（"+files.length+"社・"+rowsN+"人分）。もう閉じて大丈夫です。反映は数分でサーバーが進めます（重複・対象外はサーバーで自動で外します）。";

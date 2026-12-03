@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.12.1";
+window.APP_VERSION_LABEL = "v8.12.2";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -15572,24 +15572,39 @@ body.r973on #app .r618prefCard,body.r973on #app .r660fs,body.r973on #app .prefBa
     try{
       var total=files.reduce(function(a,f){return a+(f.n||0)},0);
       bar("refoから届いた "+files.length+"社・"+total+"人分を取り込んでいます…（この画面はそのままで大丈夫です）");
-      if((location.hash||"").indexOf("#/import")!==0){location.hash="#/import"}
-      var inp=null;for(var i=0;i<60&&!inp;i++){try{route()}catch(e){}await sleep(250);inp=document.getElementById("impFiles")}
-      if(!inp)throw new Error("取り込み画面が開けませんでした");
-      var dt=new DataTransfer();files.forEach(function(f){dt.items.add(new File(["﻿"+f.text],f.name,{type:"text/csv"}))});
-      inp.files=dt.files;
-      try{importPreview=null}catch(e){}
-      await previewImport();
-      for(var k=0;k<480&&!importPreview;k++)await sleep(250);
-      if(!importPreview)throw new Error("取り込み内容の確認が終わりませんでした。画面の表示を確かめてください");
+      /* 8.12.2: アプリの起動直後は、前回の画面 (一覧など) に自動で切り替わることがある。
+         取り込み画面に落ち着くまで待ち、途中で画面が変わったら取り込み画面に戻してやり直す (最大3回) */
+      var t0=Date.now();while(Date.now()-t0<15000&&!window._r6ApplicantSummary)await sleep(300);
+      await sleep(1500);
+      window._r976Hold=true;
+      var ok=false,lastErr=null;
+      for(var att=0;att<3&&!ok;att++){
+        var ready=false;
+        for(var i=0;i<80&&!ready;i++){
+          if((location.hash||"").indexOf("#/import")!==0){location.hash="#/import";try{route()}catch(e){}}
+          await sleep(250);
+          ready=!!(document.getElementById("impFiles")&&document.getElementById("impResult")&&(location.hash||"").indexOf("#/import")===0);
+        }
+        if(!ready){lastErr=new Error("取り込み画面が開けませんでした");continue}
+        var inp=document.getElementById("impFiles");
+        var dt=new DataTransfer();files.forEach(function(f){dt.items.add(new File(["\ufeff"+f.text],f.name,{type:"text/csv"}))});
+        inp.files=dt.files;
+        try{importPreview=null}catch(e){}
+        try{await previewImport()}catch(e){lastErr=e;await sleep(800);continue}
+        for(var k=0;k<480&&!importPreview;k++)await sleep(250);
+        if(importPreview)ok=true;else lastErr=new Error("取り込み内容の確認が終わりませんでした");
+      }
+      if(!ok)throw lastErr||new Error("取り込めませんでした");
       var c=counts();
       commitImport();
       var msg="取り込みを確定しました"+(c?"：新規 "+c.new+"人・再応募 "+c.latest+"人・更新 "+c.updated+"人・取り込み不要 "+c.skip+"人":"")+"。サーバーで順に反映されます（数分）。";
       bar(msg+(label?"（"+label+"）":""),"ok");
       return {ok:true,msg:msg,counts:c};
     }catch(e){var m=String(e&&e.message||e);bar("取り込みできませんでした："+m,"ng");return {ok:false,msg:m}}
-    finally{busy=false}
+    finally{busy=false;window._r976Hold=false}
   }
   window.r976Run=run;/* テスト用 */
+  window.addEventListener("hashchange",function(){try{if(window._r976Hold&&(location.hash||"").indexOf("#/import")!==0){location.hash="#/import";setTimeout(function(){try{route()}catch(e){}},0)}}catch(e){}});
   window.addEventListener("message",function(ev){
     try{
       var d=ev.data;if(!d||d.type!=="r976refoImport")return;

@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.7.1";
+window.APP_VERSION_LABEL = "v8.7.2";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -15207,6 +15207,21 @@ try { r621PaintVersion_(); } catch(e) {}
   }catch(e){}},2000);
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")setTimeout(function(){sync(false)},500)});
   setTimeout(function(){sync(true)},1500);
+}catch(e){}})();</script>
+<script id="r971sp">/* 8.7.2 (2026-12-03): 特需SMSの「SMS作成を開く」が押しても開かない不具合を直す。
+ 原因: アプリは Apps Script の枠の中で動いており、枠の中から sms: を開くには「画面全体で開く (target=_top)」指定が要る。
+ 初回SMSには付いていたが、特需SMSのリンクには付いていなかった (iPhone が止める)。
+ あわせて、特需SMSでは回答フォームの自動発行 (本文末尾へのフォームURL追加) をしない (特需の文面はそのまま送る)。 */
+(function(){try{
+  var inFrame=function(){try{return typeof r617InFrame_==="function"?r617InFrame_():(window.top!==window.self)}catch(e){return true}};
+  document.addEventListener("click",function(ev){
+    try{
+      if(typeof state==="undefined"||state.mode!=="special")return;
+      var an=ev.target&&ev.target.closest?ev.target.closest('a[href^="sms:"]'):null;if(!an)return;
+      if(inFrame())an.setAttribute("target","_top");
+      ev.stopPropagation();
+    }catch(e){}
+  },true);
 }catch(e){}})();</script>
 <style id="r800css">
 /* 8.0 一覧の上: 絞り込みを折りたたむ (たたんでいる間は、エリア・市区町村・会社などの絞り込み欄を隠す) */

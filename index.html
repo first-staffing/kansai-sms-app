@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.11.0";
+window.APP_VERSION_LABEL = "v8.12.0";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -15548,6 +15548,64 @@ body.r973on #app .r618prefCard,body.r973on #app .r660fs,body.r973on #app .prefBa
 #r973bar .r975sep{border:0;border-top:1px dashed #cbd5e1;margin:8px 0}
 @media (max-width:520px){#r973bar .r975per{grid-template-columns:repeat(4,1fr)}}
 </style>
+<script id="r976refo_js">/* 8.12.0 (2026-12-03): ユーザー指示「取り込み楽にできない？」「クラウドで完結させて」「合言葉いらん」
+ refo.link の画面でブックマーク「関西sms」を押す → 14社分の関西の応募者を出力 → このアプリを開いて、そのまま「CSV取り込み」で確定する。
+ ・サーバー側の追加・新しい入口は作らない (今の担当者アプリのログインのまま取り込む)
+ ・受け取るのは refo.link の画面から届いたものだけ (それ以外の送り主は無視)
+ ・取り込みの中身・重複の扱い・NG・テストっぽい人の扱いは、手でCSVを選んだときと全く同じ (同じ確認→確定を自動で押すだけ) */
+(function(){try{
+  var OK=/^https:\/\/([a-z0-9-]+\.)*refo\.link$/i;
+  var busy=false,done={};
+  function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+  function bar(html,kind){
+    try{var b=document.getElementById("r976bar");if(!b){b=document.createElement("div");b.id="r976bar";b.style.cssText="position:fixed;left:8px;right:8px;top:8px;z-index:99999;border-radius:14px;padding:12px 14px;font-size:15px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.25)";document.body.appendChild(b)}
+      b.style.background=kind==="ng"?"#fef2f2":kind==="ok"?"#ecfdf5":"#eff6ff";b.style.color=kind==="ng"?"#991b1b":kind==="ok"?"#065f46":"#1e3a8a";b.style.border="2px solid "+(kind==="ng"?"#ef4444":kind==="ok"?"#10b981":"#3b82f6");
+      b.innerHTML=html+(kind?'<button type="button" style="float:right;margin-left:8px" onclick="this.parentNode.remove()">閉じる</button>':"");}catch(e){}
+  }
+  function counts(){
+    try{var p=importPreview;if(!p)return null;if(p.serverCounts)return {new:p.serverCounts.new||p.serverCounts.added||0,latest:p.serverCounts.latest_application||0,updated:p.serverCounts.attr_updated||0,skip:p.serverCounts.skipped||0};
+      var c={new:0,latest:0,updated:0,skip:0};(p.judged||[]).forEach(function(x){var k=x.j&&x.j.category;if(c[k]!=null)c[k]++;else c.skip++});return c}catch(e){return null}
+  }
+  async function run(files,label){
+    if(busy)return {ok:false,msg:"いま別の取り込み中です"};
+    busy=true;
+    try{
+      var total=files.reduce(function(a,f){return a+(f.n||0)},0);
+      bar("refoから届いた "+files.length+"社・"+total+"人分を取り込んでいます…（この画面はそのままで大丈夫です）");
+      if((location.hash||"").indexOf("#/import")!==0){location.hash="#/import"}
+      var inp=null;for(var i=0;i<60&&!inp;i++){try{route()}catch(e){}await sleep(250);inp=document.getElementById("impFiles")}
+      if(!inp)throw new Error("取り込み画面が開けませんでした");
+      var dt=new DataTransfer();files.forEach(function(f){dt.items.add(new File(["﻿"+f.text],f.name,{type:"text/csv"}))});
+      inp.files=dt.files;
+      try{importPreview=null}catch(e){}
+      await previewImport();
+      for(var k=0;k<480&&!importPreview;k++)await sleep(250);
+      if(!importPreview)throw new Error("取り込み内容の確認が終わりませんでした。画面の表示を確かめてください");
+      var c=counts();
+      commitImport();
+      var msg="取り込みを確定しました"+(c?"：新規 "+c.new+"人・再応募 "+c.latest+"人・更新 "+c.updated+"人・取り込み不要 "+c.skip+"人":"")+"。サーバーで順に反映されます（数分）。";
+      bar(msg+(label?"（"+label+"）":""),"ok");
+      return {ok:true,msg:msg,counts:c};
+    }catch(e){var m=String(e&&e.message||e);bar("取り込みできませんでした："+m,"ng");return {ok:false,msg:m}}
+    finally{busy=false}
+  }
+  window.r976Run=run;/* テスト用 */
+  window.addEventListener("message",function(ev){
+    try{
+      var d=ev.data;if(!d||d.type!=="r976refoImport")return;
+      if(!OK.test(String(ev.origin||""))&&!(window.__r976TestOrigin&&ev.origin===window.__r976TestOrigin))return;
+      var src=ev.source,org=ev.origin,id=String(d.id||"");
+      var reply=function(x){try{src&&src.postMessage(Object.assign({type:"r976status",id:id},x),org)}catch(e){}};
+      if(!Array.isArray(d.files)||!d.files.length){reply({state:"error",msg:"データがありません"});return}
+      if(done[id]){reply(done[id]);return}
+      done[id]={state:"working"};reply({state:"received"});
+      run(d.files.map(function(f){return {name:String(f.name||"refo.csv").replace(/[\\\/:*?"<>|]/g,""),text:String(f.text||""),n:Number(f.n||0)}}),d.label||"").then(function(r){done[id]={state:r.ok?"done":"error",msg:r.msg};reply(done[id])});
+    }catch(e){}
+  });
+  /* 開いてくれた refo の画面へ「準備できた」を知らせる (中身は送らない) */
+  var t0=Date.now();
+  (function hello(){try{var op=window.top&&window.top.opener;if(op&&typeof apiCall==="function")op.postMessage({type:"r976ready"},"*")}catch(e){}if(Date.now()-t0<120000)setTimeout(hello,1500)})();
+}catch(e){try{console.warn("r976",e)}catch(_){}}})();</script>
 <script id="r975sortper_js">/* 8.11.0 (2026-12-03): ユーザー指示「応募日の期間をもっと簡単に選べるように。エリア選択の上に 新しい順・古い順／期間選択 → 京都 奈良… → ファーストスタッフィングで登録あり」「Gmail送信にも」
  ・応募者一覧: 並び順 (F.sortOld) と応募日の期間 (F.from/F.to) をワンタップで切り替え。サーバー取得時の古い順は、新しい順の一覧の最後のページから取って逆に並べる
  ・Gmail配信: 応募日の期間 (MF.r975from/MF.r975to) をサーバーの applied_from/applied_to と端末側の対象計算の両方に反映。

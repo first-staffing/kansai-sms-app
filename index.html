@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.7.2";
+window.APP_VERSION_LABEL = "v8.8.0";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -15222,6 +15222,237 @@ try { r621PaintVersion_(); } catch(e) {}
       ev.stopPropagation();
     }catch(e){}
   },true);
+}catch(e){}})();</script>
+<style id="r972css">
+/* 8.8.0 特需SMS 画面の作り直し */
+#sp2root{margin-top:8px}
+#sp2root .sp2chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;-webkit-overflow-scrolling:touch}
+#sp2root .sp2chip{flex:0 0 auto;min-height:56px;max-width:220px;text-align:left;border-radius:14px;border:1.5px solid #cbd5e1;background:#fff;color:#1e293b;padding:8px 12px;font-weight:700;font-size:14px;line-height:1.3;cursor:pointer}
+#sp2root .sp2chip small{display:block;font-weight:600;font-size:12px;color:#64748b;margin-top:2px}
+#sp2root .sp2chip[aria-pressed="true"]{background:#1e3a5f;border-color:#1e3a5f;color:#fff}
+#sp2root .sp2chip[aria-pressed="true"] small{color:#cbd5e1}
+#sp2root .sp2chip.add{border-style:dashed;color:#1e3a5f;background:#f8fafc}
+#sp2root .sp2head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+#sp2root .sp2head h3{margin:0;font-size:18px}
+#sp2root .sp2meta{font-size:13px;color:#475569;margin-top:4px}
+#sp2root .sp2tools{display:flex;gap:6px;flex-wrap:wrap}
+#sp2root .sp2tools button{min-height:40px}
+#sp2root .sp2prog{display:flex;align-items:center;gap:10px;margin:10px 0 2px;font-size:14px}
+#sp2root .sp2bar{flex:1;height:8px;border-radius:99px;background:#e2e8f0;overflow:hidden}
+#sp2root .sp2bar i{display:block;height:100%;background:#16a34a}
+#sp2root details.sp2prev{margin-top:10px;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;background:#f8fafc}
+#sp2root details.sp2prev summary{cursor:pointer;font-weight:700;font-size:14px;min-height:32px;display:flex;align-items:center;gap:8px}
+#sp2root .sp2text{white-space:pre-wrap;font-size:13px;line-height:1.6;margin:8px 0 0}
+#sp2root .sp2filter{display:flex;gap:8px;align-items:center;margin:12px 0 6px;font-size:13px;color:#475569;flex-wrap:wrap}
+#sp2root .sp2filter button{min-height:36px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;font-weight:700;font-size:13px;padding:4px 12px}
+#sp2root .sp2filter button[aria-pressed="true"]{background:#e0e7ff;border-color:#6366f1;color:#3730a3}
+#sp2root .sp2row{border:1px solid #e2e8f0;border-radius:14px;background:#fff;padding:10px 12px;margin-bottom:8px}
+#sp2root .sp2row.sent{background:#f8fafc;opacity:.75}
+#sp2root .sp2line{display:flex;align-items:center;gap:10px}
+#sp2root .sp2who{flex:1;min-width:0}
+#sp2root .sp2who b{font-size:16px}
+#sp2root .sp2who span{display:block;font-size:12.5px;color:#64748b;margin-top:2px}
+#sp2root .sp2act{display:flex;gap:6px;flex:0 0 auto}
+#sp2root .sp2act .btn,#sp2root .sp2act button{min-height:44px;min-width:64px;display:inline-flex;align-items:center;justify-content:center}
+#sp2root .sp2more{width:100%;min-height:48px;margin-top:4px}
+#sp2root .sp2form label{display:block;font-weight:700;font-size:13px;margin:10px 0 4px}
+#sp2root .sp2form input,#sp2root .sp2form select,#sp2root .sp2form textarea{width:100%;box-sizing:border-box}
+#sp2root .sp2form textarea{min-height:260px;font-size:14px;line-height:1.55}
+#sp2root .sp2grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#sp2root .sp2note{font-size:12.5px;color:#64748b;margin-top:4px}
+#sp2root .sp2err{color:#b91c1c;font-weight:700;font-size:13px;margin-top:6px}
+#sp2root .sp2closed .sp2line{padding:6px 0;border-bottom:1px solid #f1f5f9}
+#sp2ask{position:fixed;left:0;right:0;bottom:0;z-index:80;background:#1e3a5f;color:#fff;padding:12px 14px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 -6px 20px #0003}
+#sp2ask b{flex:1;min-width:180px;font-size:15px}
+#sp2ask button{min-height:46px;border-radius:12px;font-weight:800;padding:0 16px;border:0}
+#sp2ask .yes{background:#22c55e;color:#fff}
+#sp2ask .no{background:#fff;color:#1e3a5f}
+@media (max-width:520px){#sp2root .sp2grid{grid-template-columns:1fr 1fr}#sp2root .sp2act .btn,#sp2root .sp2act button{min-width:56px;padding:0 10px}}
+</style>
+<script id="r972sp">/* 8.8.0 (2026-12-03): 特需SMS の画面を使いやすく作り直す (ユーザー指示「特需案件のあれ使いにくいから UIUX もっと向上させて」)
+ ・上: 募集中の案件をボタンで並べて1タップで切り替え (対象人数つき)。「＋新しい案件」もここ
+ ・選んだ案件: 条件・送る文面 (たたむ)・送信済みの進み具合
+ ・対象者: 1人1行 (名前・距離・年齢・応募日) と「SMS」「送った」ボタン。送った人は隠せる
+ ・SMS を開いて戻ってきたら「〇〇様に送りましたか？」と聞いて、1タップで送信済みに記録
+ ・案件の作成・編集はその場の入力欄で。入力中の内容は下書きとして保持し、画面が描き直されても消えない
+ ・確認ダイアログ (alert) をやめて、画面上部の短いお知らせに
+ ・住所の場所は町丁目の位置表で決める (分からなければ市区町村の中心) */
+(function(){try{
+  if(typeof state!=="object"||!state)return;
+  var UI=state.sp2=state.sp2||{form:null,hideSent:true,want:50,showLib:false};
+  var SEL=function(){var open=(state.campaigns||[]).filter(function(c){return !c.closed});var s=(state.campaigns||[]).find(function(x){return x.id===state.selectedCampaignId});if(!s||s.closed)s=open[0]||null;if(s)state.selectedCampaignId=s.id;return s};
+  var server=function(){return !!window._r6ServerMode&&typeof fetchSpecialR7_==="function"};
+  var jobName=function(j){return j==="kango"?"看護":"介護"};
+  var ageTxt=function(c){return (c.maxAge===""||c.maxAge==null)?"年齢上限なし":c.maxAge+"歳まで"};
+  function countOf(c){
+    try{if(server()){var n=window._r7Special.counts[r7CampaignCountKey(c)];return n==null?null:n}return specialCandidates(c).length}catch(e){return null}
+  }
+  function cands(sel){
+    if(!sel)return {items:[],total:0};
+    if(server()){
+      window._r7SpecialWant=UI.want;try{fetchSpecialR7_()}catch(e){}
+      var c=window._r7Special||{};
+      return {items:(c.items||[]).map(function(a){var o={};for(var k in a)o[k]=a[k];o.age=(a._r7Age!=null?a._r7Age:ageOf(a.birth_date));return o}),total:c.total,loading:c.loading,error:c.error};
+    }
+    var arr=specialCandidates(sel);return {items:arr.slice(0,UI.want),total:arr.length};
+  }
+  var sentKey=function(cid,aid){return cid+":"+aid};
+  var isSent=function(cid,aid){return !!(state.specialSent||{})[sentKey(cid,aid)]};
+  function shortDay(a){var d=appliedDay(a);return d?d.slice(5).replace("-","/"):""}
+  function rowHtml(sel,a){
+    var body=personalize(sel.body,a);
+    try{rememberSmsBody(a.id,body,[],a.id+"@"+sel.id)}catch(e){}
+    var sent=isSent(sel.id,a.id);
+    var info=[distLabel(a.dist),a.age!=null?a.age+"歳":"年齢不明","応募 "+shortDay(a)].join("・");
+    var href=smsLink(a.phone,body,"special");
+    return '<div class="sp2row'+(sent?' sent':'')+'" data-aid="'+esc(a.id)+'"><div class="sp2line"><div class="sp2who"><b>'+esc(smsRecipientName(a.name))+' 様</b>'+(sent?' <span class="badge ok" style="display:inline-block">送信済み</span>':'')+'<span>'+esc(info)+'</span></div>'
+      +'<div class="sp2act"><a class="btn '+(sent?'':'primary ')+'sp2sms" data-aid="'+esc(a.id)+'" data-cid="'+esc(sel.id)+'" data-name="'+esc(smsRecipientName(a.name))+'" href="'+esc(href)+'">SMS</a>'
+      +(sent?'':'<button onclick="sp2Mark(\''+sel.id+'\',\''+a.id+'\')">送った</button>')
+      +'<button onclick="sp2Detail(\''+a.id+'\')" aria-label="詳細">詳細</button></div></div></div>';
+  }
+  function formHtml(){
+    var f=UI.form,d=f.draft;
+    var libOpts=(state.bodyLib||[]).map(function(l){return '<option value="'+esc(l.id)+'">'+esc(l.title)+'</option>'}).join("");
+    var preview=String(d.body||"").split("{宛名}").join("山田");
+    return '<div class="card sp2form"><div class="sp2head"><h3>'+(f.mode==="edit"?"特需案件を直す":"新しい特需案件")+'</h3><button onclick="sp2CloseForm()">やめる</button></div>'
+      +'<label for="sp2Name">案件名</label><input id="sp2Name" data-k="name" value="'+esc(d.name||"")+'" placeholder="例: きよみず苑">'
+      +'<label for="sp2Addr">案件の住所</label><input id="sp2Addr" data-k="address" value="'+esc(d.address||"")+'" placeholder="例: 京都府京都市山科区○○町">'
+      +'<p class="sp2note">町名・丁目まで入れると距離が正確になります（市区町村だけでも可）。</p>'
+      +'<div class="sp2grid"><div><label for="sp2Job">職種</label><select id="sp2Job" data-k="job_type"><option value="kaigo"'+(d.job_type!=="kango"?" selected":"")+'>介護</option><option value="kango"'+(d.job_type==="kango"?" selected":"")+'>看護</option></select></div>'
+      +'<div><label for="sp2Rad">半径(km)</label><input id="sp2Rad" data-k="radius" type="number" inputmode="decimal" min="1" max="50" value="'+esc(d.radius==null?5:d.radius)+'"></div>'
+      +'<div><label for="sp2Age">年齢上限</label><input id="sp2Age" data-k="maxAge" type="number" inputmode="numeric" min="18" max="100" value="'+esc(d.maxAge==null?"":d.maxAge)+'" placeholder="なし"></div></div>'
+      +'<label for="sp2Body">送る文面（{宛名} は相手の名字になります）</label>'
+      +(libOpts?'<div class="flex" style="gap:6px;margin-bottom:6px"><select id="sp2Lib" style="flex:1"><option value="">保存した文面から入れる…</option>'+libOpts+'</select><button onclick="sp2UseLib()">入れる</button>'+(f.prevBody!=null?'<button onclick="sp2UndoLib()">元に戻す</button>':'')+'</div>':'')
+      +'<textarea id="sp2Body" data-k="body">'+esc(d.body||"")+'</textarea>'
+      +'<div id="sp2Count">'+smsCountHtml("case",preview)+'</div>'
+      +'<div id="sp2Err" class="sp2err"></div>'
+      +'<div class="flex" style="gap:8px;margin-top:10px"><button class="primary" style="flex:1;min-height:48px" onclick="sp2Save()">'+(f.mode==="edit"?"この内容で更新":"保存して対象者を出す")+'</button><button onclick="sp2SaveLib()">文面だけ保存</button></div></div>';
+  }
+  function libHtml(){
+    var lib=state.bodyLib||[];if(!lib.length)return "";
+    return '<details class="sp2prev" style="margin-top:12px"'+(UI.showLib?' open':'')+' ontoggle="state.sp2.showLib=this.open"><summary>保存した文面（'+lib.length+'件）</summary>'
+      +lib.map(function(l){return '<div class="sp2closed"><div class="sp2line"><div class="sp2who"><b style="font-size:14px">'+esc(l.title)+'</b><span>'+esc(String(l.body||"").replace(/\s+/g," ").slice(0,60))+'…</span></div><div class="sp2act"><button onclick="sp2DelLib(\''+l.id+'\')">削除</button></div></div></div>'}).join("")
+      +'</details>';
+  }
+  function closedHtml(){
+    var cl=(state.campaigns||[]).filter(function(c){return c.closed});if(!cl.length)return "";
+    return '<details class="sp2prev" style="margin-top:12px"><summary>募集終了した案件（'+cl.length+'件）</summary>'
+      +cl.map(function(c){return '<div class="sp2closed"><div class="sp2line"><div class="sp2who"><b style="font-size:14px">'+esc(c.name)+'</b><span>'+jobName(c.job_type)+'・半径'+esc(c.radius)+'km・'+ageTxt(c)+'</span></div><div class="sp2act"><button onclick="sp2Reopen(\''+c.id+'\')">再開</button><button onclick="sp2Delete(\''+c.id+'\')">削除</button></div></div></div>'}).join("")
+      +'</details>';
+  }
+  specialView=function(list){
+    /* 描き直しで入力中のカーソルが外れないよう、入力欄の位置を覚えて戻す */
+    try{var ae=document.activeElement;if(ae&&ae.id&&/^sp2/.test(ae.id)&&ae.closest&&ae.closest("#sp2root")){var fid=ae.id,ss=ae.selectionStart,se=ae.selectionEnd,st=ae.scrollTop;setTimeout(function(){var e=document.getElementById(fid);if(e&&document.activeElement!==e){try{e.focus({preventScroll:true})}catch(_){e.focus()}try{if(ss!=null)e.setSelectionRange(ss,se)}catch(_){}e.scrollTop=st}},0)}}catch(e){}
+    var sel=SEL();
+    var open=(state.campaigns||[]).filter(function(c){return !c.closed});
+    var h='<div id="sp2root">';
+    h+='<div class="sp2chips" role="tablist">'+open.map(function(c){var n=countOf(c);return '<button class="sp2chip" role="tab" aria-pressed="'+(sel&&sel.id===c.id&&!(UI.form&&UI.form.mode==="new"))+'" onclick="sp2Pick(\''+c.id+'\')">'+esc(c.name)+'<small>'+jobName(c.job_type)+'・'+(n==null?"…":n+"名")+'</small></button>'}).join("")
+      +'<button class="sp2chip add" onclick="sp2New()">＋ 新しい案件<small>文面と住所を入れる</small></button></div>';
+    if(UI.form){h+=formHtml()}
+    if(sel&&!(UI.form&&UI.form.mode==="new")){
+      var r=cands(sel);var total=(r.total==null?r.items.length:r.total);
+      var sentN=Object.keys(state.specialSent||{}).filter(function(k){return k.indexOf(sel.id+":")===0}).length;
+      var pct=total?Math.min(100,Math.round(sentN/total*100)):0;
+      var sample=personalize(sel.body,{name:"山田"});
+      h+='<div class="card"><div class="sp2head"><div><h3>'+esc(sel.name)+'</h3><div class="sp2meta">'+jobName(sel.job_type)+'・'+esc(sel.address||"住所なし")+'・半径'+esc(sel.radius)+'km・'+ageTxt(sel)+'</div></div>'
+        +'<div class="sp2tools"><button onclick="sp2Edit(\''+sel.id+'\')">直す</button><button onclick="sp2Dup(\''+sel.id+'\')">複製</button><button onclick="sp2Close(\''+sel.id+'\')">募集終了</button></div></div>'
+        +'<div class="sp2prog"><span>送信済み <b>'+sentN+'</b> / 対象 <b>'+(r.loading&&r.total==null?"…":total)+'</b>名</span><span class="sp2bar"><i style="width:'+pct+'%"></i></span></div>'
+        +'<details class="sp2prev"><summary>送る文面を見る '+smsCountHtml("case",sample)+'</summary><p class="sp2text">'+esc(sample)+'</p></details></div>';
+      if(lat_ng(sel))h+='<div class="card"><p class="sp2err">この案件は住所から場所が分かっていません。「直す」で住所を入れ直してください。</p></div>';
+      h+='<div id="specialTargets"><div class="sp2filter"><button aria-pressed="'+(!!UI.hideSent)+'" onclick="state.sp2.hideSent=!state.sp2.hideSent;route()">送った人を隠す</button><span>応募が新しい順</span></div>';
+      if(r.error)h+='<div class="card"><p>対象者の読み込みに失敗しました。</p><button onclick="window._r7Special={key:\'\',counts:{},items:[],total:null,loading:false,error:\'\'};route()">もう一度読み込む</button></div>';
+      var rows=r.items.filter(function(a){return !(UI.hideSent&&isSent(sel.id,a.id))});
+      if(r.loading&&!r.items.length)h+='<p class="small">対象者を読み込み中…</p>';
+      else if(!rows.length)h+='<p class="small">'+(r.items.length?"表示中の人には全員送信済みです。":"条件に合う人がいません。半径や年齢上限を広げてみてください。")+'</p>';
+      h+=rows.map(function(a){return rowHtml(sel,a)}).join("");
+      if(total>r.items.length)h+='<button class="sp2more" onclick="state.sp2.want+=50;window._r7SpecialWant=state.sp2.want;route()">さらに50人表示（'+total+'名中 '+r.items.length+'名）</button>';
+      h+='</div>';
+    }else if(!sel&&!UI.form){
+      h+='<div class="card"><p>募集中の特需案件がありません。「＋ 新しい案件」から作ってください。</p></div>';
+    }
+    h+=closedHtml()+libHtml()+'</div>';
+    return h;
+  };
+  function lat_ng(c){return c.lat==null||c.lon==null||!isFinite(c.lat)||!isFinite(c.lon)}
+  /* --- 操作 --- */
+  var resetR7=function(){try{window._r7Special={key:"",counts:(window._r7Special&&window._r7Special.counts)||{},items:[],total:null,loading:false,error:""}}catch(e){}};
+  window.sp2Pick=function(id){state.selectedCampaignId=id;if(UI.form&&UI.form.mode==="new")UI.form=null;UI.want=50;route();try{window.scrollTo(0,0)}catch(e){}};
+  window.sp2New=function(){UI.form={mode:"new",draft:{name:"",address:"",job_type:"kaigo",radius:5,maxAge:"",body:""}};route();setTimeout(function(){var e=document.getElementById("sp2Name");if(e)e.focus()},80)};
+  window.sp2Edit=function(id){var c=(state.campaigns||[]).find(function(x){return x.id===id});if(!c)return;UI.form={mode:"edit",id:id,draft:{name:c.name,address:c.address,job_type:c.job_type,radius:c.radius,maxAge:c.maxAge,body:c.body}};route();setTimeout(function(){var e=document.querySelector("#sp2root .sp2form");if(e)e.scrollIntoView({block:"start"})},80)};
+  window.sp2CloseForm=function(){UI.form=null;route()};
+  window.sp2Detail=function(aid){try{openDetail(aid)}catch(e){}};
+  window.sp2Dup=function(id){var c=(state.campaigns||[]).find(function(x){return x.id===id});if(!c)return;UI.form={mode:"new",draft:{name:c.name+"（複製）",address:c.address,job_type:c.job_type,radius:c.radius,maxAge:c.maxAge,body:c.body}};route();setTimeout(function(){var e=document.querySelector("#sp2root .sp2form");if(e)e.scrollIntoView({block:"start"})},80)};
+  window.sp2Close=function(id){var c=(state.campaigns||[]).find(function(x){return x.id===id});if(!c)return;c.closed=true;saveAll();showToast("「"+c.name+"」を募集終了にしました（下の「募集終了した案件」から再開できます）");route()};
+  window.sp2Reopen=function(id){var c=(state.campaigns||[]).find(function(x){return x.id===id});if(!c)return;c.closed=false;state.selectedCampaignId=id;saveAll();route()};
+  window.sp2Delete=function(id){var c=(state.campaigns||[]).find(function(x){return x.id===id});if(!c)return;if(!confirm("「"+c.name+"」を削除しますか？（PC・スマホの両方から消えます）"))return;state.campaigns=state.campaigns.filter(function(x){return x.id!==id});saveAll();route()};
+  window.sp2DelLib=function(id){var l=(state.bodyLib||[]).find(function(x){return x.id===id});if(!l)return;if(!confirm("保存した文面「"+l.title+"」を削除しますか？"))return;state.bodyLib=state.bodyLib.filter(function(x){return x.id!==id});try{saveBodyLib()}catch(e){}route()};
+  window.sp2UseLib=function(){var s=document.getElementById("sp2Lib");var l=s&&(state.bodyLib||[]).find(function(x){return x.id===s.value});if(!l||!UI.form)return;UI.form.prevBody=UI.form.draft.body||"";UI.form.draft.body=l.body;route()};
+  window.sp2UndoLib=function(){if(!UI.form||UI.form.prevBody==null)return;UI.form.draft.body=UI.form.prevBody;UI.form.prevBody=null;route()};
+  window.sp2SaveLib=function(){if(!UI.form)return;var d=UI.form.draft;if(!String(d.body||"").trim()){sp2Err("文面が空です");return}state.bodyLib=(state.bodyLib||[]).concat([{id:"LB"+Date.now(),title:String(d.name||"特需の文面").slice(0,40),body:d.body}]);try{saveBodyLib()}catch(e){}showToast("文面を保存しました（次から「保存した文面から入れる」で使えます）");route()};
+  function sp2Err(m){var e=document.getElementById("sp2Err");if(e)e.textContent=m;else showToast(m)}
+  window.sp2Save=function(){
+    var f=UI.form;if(!f)return;var d=f.draft;
+    var name=String(d.name||"").trim(),addr=String(d.address||"").trim(),body=String(d.body||"");
+    if(!name){sp2Err("案件名を入れてください");return}
+    if(!addr){sp2Err("案件の住所を入れてください");return}
+    if(!body.trim()){sp2Err("送る文面を入れてください");return}
+    try{warnOnSaveTags_([body])}catch(e){}
+    sp2Err("場所を調べています…");
+    var load=(typeof r639Load_==="function")?r639Load_():Promise.resolve(null);
+    load.then(function(){
+      var g=null;try{if(typeof r639Geo_==="function")g=r639Geo_(addr)}catch(e){}
+      if(!g){var cc=campaignCoordsForAddress(addr);if(cc&&cc.lat!=null)g=cc}
+      if(!g){sp2Err("住所から場所が分かりませんでした。「京都府京都市山科区…」のように府県から入れてください");return}
+      var src=f.mode==="edit"?(state.campaigns||[]).find(function(x){return x.id===f.id}):null;
+      var rad=Number(d.radius);if(!isFinite(rad)||rad<=0)rad=5;
+      var age=(d.maxAge===""||d.maxAge==null||!isFinite(Number(d.maxAge)))?"":Number(d.maxAge);
+      var c={id:src?src.id:"SP"+Date.now(),name:name,body:body,address:addr,lat:Number(Number(g.lat).toFixed(6)),lon:Number(Number(g.lon).toFixed(6)),radius:rad,job_type:d.job_type==="kango"?"kango":"kaigo",maxAge:age,closed:src?!!src.closed:false};
+      if(src)state.campaigns=state.campaigns.map(function(x){return x.id===src.id?c:x});else state.campaigns=[c].concat(state.campaigns||[]);
+      state.selectedCampaignId=c.id;UI.form=null;UI.want=50;saveAll();resetR7();
+      showToast(src?"更新しました":"保存しました。対象者を出しています");route();try{window.scrollTo(0,0)}catch(e){}
+    });
+  };
+  window.sp2Mark=function(cid,aid){
+    try{markSpecial(cid,aid)}catch(e){}
+    if(!isSent(cid,aid)){state.specialSent[sentKey(cid,aid)]=new Date().toISOString();try{saveAll()}catch(e){};route()}
+  };
+  /* 入力中の内容は下書きに持つ (画面が描き直されても消えないように) */
+  document.addEventListener("input",function(ev){
+    try{var t=ev.target;if(!t||!UI.form||!t.closest||!t.closest("#sp2root .sp2form"))return;var k=t.getAttribute("data-k");if(!k)return;
+      UI.form.draft[k]=t.value;
+      if(k==="body"){var c=document.getElementById("sp2Count");if(c)c.innerHTML=smsCountHtml("case",String(t.value||"").split("{宛名}").join("山田"))}
+      var e=document.getElementById("sp2Err");if(e&&e.textContent)e.textContent="";
+    }catch(e){}
+  },true);
+  document.addEventListener("change",function(ev){try{var t=ev.target;if(!t||!UI.form||!t.closest||!t.closest("#sp2root .sp2form"))return;var k=t.getAttribute("data-k");if(k)UI.form.draft[k]=t.value}catch(e){}},true);
+  /* SMS を開いたら、戻ってきたときに「送りましたか？」を出す */
+  var ask=null;
+  function showAsk(){
+    var old=document.getElementById("sp2ask");if(old)old.remove();
+    if(!ask||typeof state==="undefined"||state.mode!=="special")return;
+    if(isSent(ask.cid,ask.aid)){ask=null;return}
+    var d=document.createElement("div");d.id="sp2ask";
+    d.innerHTML='<b>'+esc(ask.name)+' 様にSMSを送りましたか？</b><button class="yes">送った</button><button class="no">まだ</button>';
+    d.querySelector(".yes").onclick=function(){var a=ask;ask=null;d.remove();if(a)sp2Mark(a.cid,a.aid)};
+    d.querySelector(".no").onclick=function(){ask=null;d.remove()};
+    document.body.appendChild(d);
+  }
+  document.addEventListener("click",function(ev){
+    try{if(typeof state==="undefined"||state.mode!=="special")return;var an=ev.target&&ev.target.closest?ev.target.closest("#sp2root a.sp2sms"):null;if(!an)return;
+      ask={cid:an.getAttribute("data-cid"),aid:an.getAttribute("data-aid"),name:an.getAttribute("data-name")||""};
+      setTimeout(showAsk,1500);
+    }catch(e){}
+  },true);
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&ask)setTimeout(showAsk,400)});
+  /* 特需の画面では、ほかの作業用の絞り込み (市区町村・会社など) は使わないので隠す */
+  setInterval(function(){try{
+    var on=typeof state!=="undefined"&&state.mode==="special"&&(location.hash||"").indexOf("#/list")===0&&document.getElementById("sp2root");
+    var app=document.getElementById("app");if(!app)return;
+    if(!on){var aa=document.getElementById("sp2ask");if(aa&&!(typeof state!=="undefined"&&state.mode==="special"))aa.remove();return}
+    var root=document.getElementById("sp2root");
+    [].slice.call(app.querySelectorAll("a.bigNavBtn,.r614filterTop,.r614filterBottom,.specialFooter,#r618Mo")).forEach(function(e){if(!root.contains(e))e.style.display="none"});
+    [].slice.call(app.children).forEach(function(e){if(e===root||e.contains(root))return;var t=e.textContent||"";if(/市区町村で求職者を絞る|登録者だけ表示する|エリア・条件で絞り込む|氏名・電話番号・地域で検索/.test(t)&&t.length<600)e.style.display="none"});
+  }catch(e){}},500);
 }catch(e){}})();</script>
 <style id="r800css">
 /* 8.0 一覧の上: 絞り込みを折りたたむ (たたんでいる間は、エリア・市区町村・会社などの絞り込み欄を隠す) */

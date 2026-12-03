@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.7.0";
+window.APP_VERSION_LABEL = "v8.7.1";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -15172,7 +15172,7 @@ try { r621PaintVersion_(); } catch(e) {}
   function editing(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))}
   var busy=false,pendingRender=false,lastPull=0;
   function sync(push){
-    if(busy||!(window.CONFIG&&CONFIG.API_URL))return Promise.resolve();
+    if(busy||typeof CONFIG==="undefined"||!CONFIG||!CONFIG.API_URL||typeof apiCall!=="function")return Promise.resolve();
     busy=true;
     var kinds=Object.keys(KINDS),jobs=kinds.map(function(kind){
       var items=(push||!snap[kind])?localChanges(kind):[];

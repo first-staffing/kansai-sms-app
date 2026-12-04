@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.14.0";
+window.APP_VERSION_LABEL = "v8.15.0";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -17549,4 +17549,132 @@ body.r800list.r800fold #app .r614filterBottom{padding-top:10px;padding-bottom:10
   if(typeof route==="function"){var rt=route;route=function(){var x=rt.apply(this,arguments);later();return x}}
   later();
 }catch(err){try{console.warn("r979",err)}catch(_){}}})();</script>
+<script id="r980steady_js">/* 8.15.0 (2026-12-04): ユーザー指示「画面揺れなくしてほしい。全部揺れる」「対応済みにしても反映されてなかったり」
+ A. 画面揺れ: iPhone のブラウザには、画面の上のほうで中身が増えたり描き直されたりしたときに
+    「いま見ている場所を動かさない」仕組みが無い (パソコンや Android にはある)。そのため、サーバーの返事が届くたびに
+    見ている行が上下に動いていた。アプリ全体に同じ仕組みを足す:
+    いま画面のいちばん上に見えている行 (応募者カード・回答カードなど) を覚えておき、中身が変わった直後 (画面に出る前) に、
+    その行が同じ高さに来るようスクロール位置を合わせる。画面を移ったとき・アプリ自身が特定の場所へ動かしたときは何もしない。
+    止めたいときは localStorage の r980off を 1 にする。
+ B. 回答一覧の「対応済み」: 押した直後に、サーバーへ届く前の古い一覧を読み直すと未対応に戻って見えていた。
+    押してから3分間は、端末で押した状態を優先して表示する (サーバーが同じ状態を返したら解除)。 */
+(function(){try{
+  /* ---------- A. 画面揺れ止め ---------- */
+  var off=false;try{off=localStorage.getItem("r980off")==="1"}catch(_){}
+  var rec=null,intent=false,adjusting=false;
+  window.r980Stats={adjust:0,px:0,skip:0};
+  var SEL="[data-anchor],[data-resp],article[id],.card[id],.rec[id],h2,h3";
+  function app(){return document.getElementById("app")}
+  function keyOf(el,idx){
+    var k=el.getAttribute("data-anchor");if(k)return "a:"+k;
+    k=el.getAttribute("data-resp");if(k)return "r:"+k;
+    if(el.id)return "i:"+el.id;
+    return "t:"+el.tagName+":"+(el.textContent||"").trim().slice(0,40);
+  }
+  function findByKey(key){
+    var a=app();if(!a)return null;var k=key.slice(2);
+    try{
+      if(key.charAt(0)==="a")return a.querySelector('[data-anchor="'+k.replace(/"/g,'\\"')+'"]');
+      if(key.charAt(0)==="r")return a.querySelector('[data-resp="'+k.replace(/"/g,'\\"')+'"]');
+      if(key.charAt(0)==="i")return document.getElementById(k);
+      var tag=k.slice(0,k.indexOf(":")),txt=k.slice(k.indexOf(":")+1),els=a.getElementsByTagName(tag);
+      for(var i=0;i<els.length;i++)if((els[i].textContent||"").trim().slice(0,40)===txt)return els[i];
+    }catch(_){}
+    return null;
+  }
+  function record(){
+    var a=app();if(!a){rec=null;return}
+    var els;try{els=a.querySelectorAll(SEL)}catch(_){rec=null;return}
+    var vh=window.innerHeight||600,pick=null,pr=null;
+    for(var i=0;i<els.length;i++){
+      var r=els[i].getBoundingClientRect();
+      if(r.height<=0)continue;
+      if(r.bottom>70&&r.top<vh){pick=els[i];pr=r;break}
+      if(r.top>=vh)break;
+    }
+    if(!pick){rec={hash:location.hash,key:null,y:window.scrollY||0};return}
+    rec={hash:location.hash,key:keyOf(pick),top:pr.top,y:window.scrollY||0};
+  }
+  function onMutate(){
+    if(off||adjusting)return;
+    if(intent||!rec||rec.hash!==location.hash){intent=false;if(rec&&rec.hash!==location.hash)window.r980Stats.skip++;record();return}
+    if(!rec.key){record();return}
+    if((window.scrollY||0)<4&&rec.y<4){record();return} /* いちばん上にいるときは動かさない */
+    var el=findByKey(rec.key);
+    if(!el)return; /* 見ていた行がまだ無い (読み込み中): 戻ってくるまで覚えたまま待つ */
+    var top=el.getBoundingClientRect().top,d=top-rec.top;
+    if(Math.abs(d)>=1){
+      adjusting=true;
+      try{_scrollBy.call(window,0,d)}catch(_){}
+      adjusting=false;
+      window.r980Stats.adjust++;window.r980Stats.px+=Math.abs(d);
+    }
+    record();
+  }
+  /* アプリ自身が場所を動かしたときは、その1回だけ合わせない (次の画面更新のあとで覚え直す) */
+  function setIntent(){intent=true;try{requestAnimationFrame(function(){setTimeout(function(){if(intent){intent=false;record()}},0)})}catch(_){}}
+  var _scrollTo=window.scrollTo,_scrollBy=window.scrollBy,_siv=Element.prototype.scrollIntoView;
+  window.scrollTo=function(x,y){
+    try{var ty=(x&&typeof x==="object")?x.top:y;if(!adjusting&&typeof ty==="number"&&rec&&Math.abs(ty-rec.y)>4)setIntent()}catch(_){}
+    return _scrollTo.apply(window,arguments);
+  };
+  Element.prototype.scrollIntoView=function(){setIntent();return _siv.apply(this,arguments)};
+  var userT=0;
+  function userMove(){userT=Date.now()}
+  ["touchstart","touchmove","wheel","keydown"].forEach(function(ev){try{window.addEventListener(ev,userMove,{passive:true,capture:true})}catch(_){}});
+  var raf=0;
+  window.addEventListener("scroll",function(){
+    if(adjusting)return;
+    if(raf)return;
+    raf=requestAnimationFrame(function(){raf=0;
+      /* 指で動かした・動かした余韻のあいだだけ覚え直す。勝手に動いた分 (中身が短くなって押し戻された等) では覚え直さない */
+      if(Date.now()-userT<1500||!rec||!rec.key||findByKey(rec.key))record();
+    });
+  },{passive:true});
+  window.addEventListener("hashchange",function(){rec=null;intent=false},true);
+  function start(){
+    var a=app();if(!a||off)return;
+    try{new MutationObserver(onMutate).observe(a,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["style","class","open","hidden"]})}catch(_){}
+    try{var top=document.querySelector("header")||null;if(top)new MutationObserver(onMutate).observe(document.body,{childList:true})}catch(_){}
+    record();
+  }
+  start();
+  window.r980Record=record;
+
+  /* ---------- B. 回答の状態: 押した直後の読み直しで戻さない ---------- */
+  var mine={}; /* response_id -> {st, at, by} */
+  function applyMine(){
+    var changed=false,now=Date.now();
+    try{
+      Object.keys(mine).forEach(function(id){
+        var m=mine[id];if(now-m.at>180000){delete mine[id];return}
+        var r=state.responses.find(function(x){return x.id===id});if(!r)return;
+        var cur=(typeof respStatus==="function")?respStatus(r):r.status;
+        if(cur===m.st){if(now-m.at>20000)delete mine[id];return}
+        r.status=m.st;r.status_by=m.by;r.status_at=m.iso;r.handled=(m.st==="handled");
+        if(m.st==="handled"){r.handled_by=m.by;r.handled_at=m.iso;r.isNew=false}else{r.handled_by="";r.handled_at=""}
+        changed=true;
+      });
+      if(changed){try{saveAll()}catch(_){}}
+    }catch(_){}
+    return changed;
+  }
+  window.r980Mine=mine;
+  if(typeof setResponseStatus==="function"){
+    var ss=setResponseStatus;
+    setResponseStatus=function(id,st){
+      var x=ss.apply(this,arguments);
+      try{var r=state.responses.find(function(y){return y.id===id});if(r&&r.status===st)mine[id]={st:st,at:Date.now(),by:r.status_by||"",iso:r.status_at||new Date().toISOString()}}catch(_){}
+      return x;
+    };
+  }
+  if(typeof syncResponsesFromServer==="function"){
+    var sy=syncResponsesFromServer;
+    syncResponsesFromServer=function(){
+      var p=sy.apply(this,arguments);
+      try{return Promise.resolve(p).then(function(v){if(applyMine()){try{if((location.hash||"").indexOf("#/responses")===0)route();else if(typeof renderSummary==="function")renderSummary()}catch(_){}}return v})}catch(_){return p}
+    };
+  }
+  if(typeof viewResponses==="function"){var vr2=viewResponses;viewResponses=function(){try{applyMine()}catch(_){}return vr2.apply(this,arguments)}}
+}catch(err){try{console.warn("r980",err)}catch(_){}}})();</script>
 </body></html>

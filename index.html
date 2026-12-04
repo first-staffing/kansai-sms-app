@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.13.1";
+window.APP_VERSION_LABEL = "v8.13.2";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -17375,4 +17375,58 @@ body.r800list.r800fold #app .r614filterBottom{padding-top:10px;padding-bottom:10
   try{var h0=String(window._r800Hash0||"");if((h0.indexOf("#/hankyo")===0||h0.indexOf("#/stats")===0)&&(location.hash||"")!==h0)history.replaceState(null,"",h0)}catch(e){}
   try{route()}catch(e){} /* 上の組み込みを、いま出ている画面にも反映する */
 }catch(e){try{console.warn("r800",e)}catch(_){}}})();</script>
+<script id="r977telq_js">/* 8.13.2 (2026-12-04): ユーザー指摘「なんでこれ、電話番号検索でヒットしないんやろ」
+ 原因: 一覧の行 (端末に持つ全件の名簿・サーバーのページ) には、個人情報を一覧に出さない作りのため電話番号が入っていない。
+ そこへ端末側で「名前+電話番号+…に検索語が入っているか」を見ていたので、電話番号で探すと必ず0件になっていた
+ (サーバー自体は電話番号で正しく見つける: A002346 で確認)。
+ 直し方: 電話番号っぽい検索語のときは、サーバーに電話番号で1回問い合わせて当たった人のIDを覚え、
+ 端末の一覧はそのIDで絞る (ほかの絞り込みはそのまま効く)。
+ あわせて、書き方の揺れ (+81 90-…、全角数字、空白、かっこ) を数字だけ (090…) にそろえる。 */
+(function(){try{
+  window.r977PhoneQ=function(q){
+    var t=String(q==null?"":q);try{t=t.normalize("NFKC")}catch(e){}
+    t=t.trim().replace(/[ー－−‐―]/g,"-");
+    if(!/^[\d\s\-+().]+$/.test(t))return null;
+    var d=t.replace(/\D/g,"");if(d.length<3)return null;
+    if(/^81\d{9,10}$/.test(d))d="0"+d.slice(2);
+    return d;
+  };
+  var hits={};/* "area|数字" -> {ids:{}, at, pending, error} */
+  function lookup(d){
+    var area=(typeof state!=="undefined"&&state.area)||"kansai",k=area+"|"+d,h=hits[k];
+    if(h&&(h.pending||(Date.now()-h.at<60000)))return h;
+    h=hits[k]={ids:null,at:Date.now(),pending:true};
+    var f={area:area,phone:d};try{if(F.showTest)f.include_test=true}catch(e){}
+    apiCall({action:"searchApplicants",filter:f,page:1,page_size:200}).then(function(res){
+      var m={};(res&&Array.isArray(res.items)?res.items:[]).forEach(function(it){var id=it&&(it.applicant_id||it.id);if(id)m[id]=1});
+      h.ids=m;h.pending=false;h.at=Date.now();
+    }).catch(function(e){h.ids={};h.pending=false;h.error=String(e&&e.message||e);h.at=Date.now()-55000})
+    .then(function(){try{window._r6ListCache={key:"",items:[],total:null,loading:false,error:""}}catch(e){}try{if(typeof F!=="undefined"&&r977PhoneQ(F.q)===d)route()}catch(e){}});
+    return h;
+  }
+  window.r977PhoneHits=function(){return hits};
+  if(typeof serverFilterForList_==="function"){
+    var sf=serverFilterForList_;
+    serverFilterForList_=function(){
+      var f=sf.apply(this,arguments);
+      try{if(typeof F!=="undefined"&&F.q){var d=r977PhoneQ(F.q);if(d){f.phone=d;delete f.keyword}}}catch(e){}
+      return f;
+    };
+  }
+  if(typeof filteredCompute==="function"){
+    var fc=filteredCompute;
+    filteredCompute=function(){
+      var d=null;try{if(typeof F!=="undefined"&&F.q)d=r977PhoneQ(F.q)}catch(e){}
+      if(!d)return fc.apply(this,arguments);
+      var q=F.q,list;F.q="";
+      try{list=fc.apply(this,arguments)}finally{F.q=q}
+      if(!Array.isArray(list))return list;
+      var server=false;try{server=!!(window._r6ServerMode&&typeof apiCall==="function"&&CONFIG.API_URL)}catch(e){}
+      if(!server)return list.filter(function(a){return String(a&&a.phone||"").replace(/\D/g,"").indexOf(d)>=0});
+      var h=lookup(d);
+      if(!h.ids)return [];
+      return list.filter(function(a){var id=a&&(a.id||a.applicant_id);return !!h.ids[id]||String(a&&a.phone||"").replace(/\D/g,"").indexOf(d)>=0});
+    };
+  }
+}catch(e){try{console.warn("r977",e)}catch(_){}}})();</script>
 </body></html>

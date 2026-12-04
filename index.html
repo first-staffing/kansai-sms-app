@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.15.0";
+window.APP_VERSION_LABEL = "v8.16.0";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -17677,4 +17677,56 @@ body.r800list.r800fold #app .r614filterBottom{padding-top:10px;padding-bottom:10
   }
   if(typeof viewResponses==="function"){var vr2=viewResponses;viewResponses=function(){try{applyMine()}catch(_){}return vr2.apply(this,arguments)}}
 }catch(err){try{console.warn("r980",err)}catch(_){}}})();</script>
+<style id="r981css">.r981{margin:10px 0;padding:12px;border-radius:14px;background:#fff;border:1px solid #d8deea}
+.r981 h3{margin:0 0 6px;font-size:15px}.r981 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.r981 th{font-size:12px;color:#5a6680;font-weight:600;text-align:right;padding:4px 6px;border-bottom:1px solid #e3e8f2}
+.r981 th:first-child,.r981 td:first-child{text-align:left}.r981 td{text-align:right;padding:6px;border-bottom:1px solid #f0f3f8}
+.r981 tr.r981today td{font-weight:700;background:#f4f7ff}.r981 .r981zero{color:#b3261e;font-weight:700}
+.r981 .small{color:#5a6680;font-size:12px;margin:6px 0 0}</style>
+<script id="r981stats_js">/* 8.16.0 (2026-12-04): ユーザー選択「3」= 反響の数字を画面で見られるようにする。
+ 入口の画面に「直近7日の送信数・回答数・回答率」を出す。数字はサーバーが数えたもの (getDailyStats・5分ごとに数え直し) を使い、
+ 前回の数字を端末に覚えておいて、開いた瞬間はそれを出す (枠の高さは最初から固定 = 画面が動かない)。
+ 20件以上送って回答が0件の日は赤で出す (フォームが止まっていないか気づけるように)。 */
+(function(){try{
+  var KEY="r981stats",mem=null,at=0,busy=false,err="";
+  try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);if(o&&o.days){mem=o;}}}catch(_){}
+  function ymd(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+  function html(){
+    var W=["日","月","火","水","木","金","土"],rows="",now=new Date(),anyMail=false,i,d,k,v;
+    if(mem)for(i=0;i<7;i++){d=new Date(now.getTime()-i*86400000);v=mem.days[ymd(d)];if(v&&(v.mail||v.resp_mail))anyMail=true}
+    for(i=0;i<7;i++){
+      d=new Date(now.getTime()-i*86400000);k=ymd(d);v=mem?(mem.days[k]||{sms:0,mail:0,resp_sms:0,resp_mail:0}):null;
+      var label=(d.getMonth()+1)+"/"+d.getDate()+"（"+W[d.getDay()]+"）"+(i===0?" 今日":"");
+      if(!v){rows+='<tr'+(i===0?' class="r981today"':'')+'><td>'+label+'</td><td>…</td><td>…</td><td>…</td></tr>';continue}
+      var sent=(v.sms||0)+(v.mail||0),resp=(v.resp_sms||0)+(v.resp_mail||0);
+      var rate=sent?(Math.round(resp*1000/sent)/10)+"%":"-";
+      var zero=(sent>=20&&resp===0);
+      rows+='<tr'+(i===0?' class="r981today"':'')+'><td>'+label+'</td><td>'+sent+(anyMail&&v.mail?' <span style="font-weight:400;color:#5a6680;font-size:12px">(メール'+v.mail+')</span>':'')+'</td><td'+(zero?' class="r981zero"':'')+'>'+resp+'</td><td'+(zero?' class="r981zero"':'')+'>'+rate+'</td></tr>';
+    }
+    var note=mem&&mem.generated_at?("集計: "+String(new Date(mem.generated_at).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"}))+" 時点。回答はその日に届いた数（前の日に送った分への回答も含みます）"):(err?"数字を取得できませんでした（"+err+"）":"数字を読み込み中…");
+    return '<h3>送信と回答（直近7日）</h3><table><tr><th>日付</th><th>送信</th><th>回答</th><th>回答率</th></tr>'+rows+'</table><p class="small">'+note+'</p>';
+  }
+  function paint(){
+    if((location.hash||"#/")!=="#/"&&(location.hash||"")!=="")return;
+    var a=document.getElementById("app");if(!a)return;
+    var box=a.querySelector(".r981");
+    if(!box){box=document.createElement("div");box.className="r981";var first=a.querySelector(".card");if(first&&first.parentNode===a)a.insertBefore(box,first);else a.appendChild(box)}
+    var h=html();if(box._h!==h){box._h=h;box.innerHTML=h}
+  }
+  function load(force){
+    if(busy)return;if(!force&&Date.now()-at<5*60000)return;
+    if(!(window._r6ServerMode&&typeof apiCall==="function"))return;
+    busy=true;
+    Promise.resolve(apiCall({action:"getDailyStats",__bg:1})).then(function(res){
+      busy=false;at=Date.now();
+      if(res&&res.days){mem=res;err="";try{localStorage.setItem(KEY,JSON.stringify(res))}catch(_){}}
+      paint();
+    },function(e){busy=false;at=Date.now()-4*60000;err=String(e&&e.message||e).slice(0,40);paint()});
+  }
+  window.r981Load=load;
+  function hook(){try{paint();load(false)}catch(_){}}
+  if(typeof viewHome==="function"){var vh=viewHome;viewHome=function(){var x=vh.apply(this,arguments);hook();return x}}
+  if(typeof route==="function"){var rt=route;route=function(){var x=rt.apply(this,arguments);hook();return x}}
+  hook();setTimeout(hook,1500);
+}catch(e2){try{console.warn("r981",e2)}catch(_){}}})();</script>
 </body></html>

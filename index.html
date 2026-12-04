@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.13.3";
+window.APP_VERSION_LABEL = "v8.14.0";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -17465,4 +17465,88 @@ body.r800list.r800fold #app .r614filterBottom{padding-top:10px;padding-bottom:10
   if(typeof apiCall==="function")apiCall=gate(apiCall);
   if(typeof r618PrevApiCall_==="function")r618PrevApiCall_=gate(r618PrevApiCall_);
 }catch(e){try{console.warn("r978",e)}catch(_){}}})();</script>
+<style id="r979css">.r979box{margin:8px 0 10px;padding:10px 12px;border-radius:12px;background:#f1f5ff;border:1px solid #c9d6f5;font-size:14px;line-height:1.55}
+.r979box b.r979h{display:block;font-size:12px;color:#4a5a80;margin:0 0 2px}
+.r979box .r979who{font-size:15px;font-weight:700;color:#14213d}
+.r979box .r979sub{color:#44506a;font-size:13px}
+.r979box ol{margin:2px 0 0;padding-left:20px}.r979box li{margin:2px 0}
+.r979box li b{color:#14213d}.r979box .r979sep{height:1px;background:#d5def5;margin:8px 0}</style>
+<script id="r979who_js">/* 8.14.0 (2026-12-04): ユーザー指示「これどの案件でどんな人かパッと見れるようにしてくれない？」
+ 回答一覧のカードは、選んだ案件が番号 (C006466…) だけ、人も名字だけで、中身が分からなかった。
+ カードのいちばん上に「どんな人 (年齢・住所・職種・資格・ステータス・応募日・登録元)」と
+ 「どの案件 (施設名・場所・施設の種類)」をまとめて出す。データは端末にある名簿と案件一覧を使い、
+ 名簿にまだ無い人だけサーバーに1回問い合わせる。 */
+(function(){try{
+  var asked={},got={};
+  function e(s){return (typeof esc==="function")?esc(s):String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  function person(id){
+    var a=null;try{a=r6161FindApplicant_(id)}catch(_){}
+    return a||got[id]||null;
+  }
+  function md(v){if(!v)return "";var t=new Date(v);if(isNaN(t.getTime()))return "";return (t.getMonth()+1)+"/"+t.getDate()}
+  function whoHtml(a){
+    var main=[],sub=[];
+    var ag=null;try{ag=a.birth_date?ageOf(a.birth_date):null}catch(_){}
+    if(ag!=null&&isFinite(ag)&&ag>0&&ag<120)main.push(ag+"歳");
+    var ad=String(a.prefecture||"")+String(a.municipality||"");if(ad)main.push(ad);
+    var jt=({kaigo:"介護",kango:"看護"})[String(a.job_type||"")]||String(a.job_type||"");if(jt)main.push(jt);
+    if(a.qualifications)sub.push("資格: "+a.qualifications);
+    if(a.experience_years!=null&&a.experience_years!==""&&isFinite(a.experience_years))sub.push("経験 "+a.experience_years+"年");
+    if(a.nearest_station)sub.push("最寄り: "+a.nearest_station);
+    if(a.csv_status)sub.push("ステータス: "+a.csv_status);
+    var ap=md(a.applied_at);if(ap)sub.push("応募 "+ap);
+    if(a.source_company)sub.push("登録元: "+a.source_company);
+    if(!main.length&&!sub.length)return "";
+    return '<b class="r979h">どんな人</b><div class="r979who">'+e(main.join("・")||"（年齢・住所の登録なし）")+'</div>'+(sub.length?'<div class="r979sub">'+e(sub.join(" ／ "))+'</div>':"");
+  }
+  function caseOf(cid){try{if(typeof CASES!=="undefined"&&Array.isArray(CASES))return CASES.find(function(c){return c&&c.id===cid})||null}catch(_){}return null}
+  function casesHtml(ids){
+    if(!ids.length)return "";
+    var li=ids.map(function(cid){
+      var c=caseOf(cid);
+      if(!c||!c.facility)return '<li>'+e(cid)+' <span class="r979sub">（案件一覧を読み込み中、または募集終了）</span></li>';
+      var place=String(c.municipality||"")||String(c.prefecture||"");
+      var jt=({kaigo:"介護",kango:"看護"})[String(c.job_type||c.job||"")]||"";
+      var bits=[place,c.service,jt].filter(function(x){return x});
+      return '<li><b>'+e(c.facility)+'</b>'+(bits.length?' <span class="r979sub">（'+e(bits.join("・"))+'）</span>':"")+'</li>';
+    }).join("");
+    return '<b class="r979h">選んだ案件（'+ids.length+'件）</b><ol>'+li+'</ol>';
+  }
+  function decorate(){
+    var cards;try{cards=document.querySelectorAll("#app [data-resp]")}catch(_){return}
+    [].forEach.call(cards,function(card){
+      var aid="";
+      var b=card.querySelector('button[onclick^="openDetail("]');
+      if(b){var m=String(b.getAttribute("onclick")||"").match(/openDetail\('([^']+)'\)/);if(m)aid=m[1]}
+      var ids=[];
+      [].forEach.call(card.querySelectorAll("dt"),function(dt){
+        if((dt.textContent||"").trim()==="選択案件"){var dd=dt.nextElementSibling;if(dd)ids=String(dd.textContent||"").split(/[、,\s]+/).filter(function(x){return x&&x!=="-"})}
+      });
+      var a=aid?person(aid):null;
+      var w=a?whoHtml(a):"",c=casesHtml(ids);
+      var sig=(a?"1":"0")+"|"+w.length+"|"+c.length+"|"+ids.join(",");
+      var box=card.querySelector(".r979box");
+      if(box&&box.getAttribute("data-sig")===sig)return;
+      if(!w&&!c){if(box)box.parentNode.removeChild(box)}
+      else{
+        if(!box){box=document.createElement("div");box.className="r979box";card.insertBefore(box,card.firstChild)}
+        box.setAttribute("data-sig",sig);
+        box.innerHTML=(w||(aid?'<b class="r979h">どんな人</b><div class="r979sub">読み込み中…</div>':""))+((w||aid)&&c?'<div class="r979sep"></div>':"")+c;
+      }
+      if(aid&&!a&&!asked[aid]&&window._r6ServerMode&&typeof apiCall==="function"){
+        asked[aid]=1;
+        apiCall({action:"getApplicant",applicant_id:aid,__bg:1}).then(function(res){
+          var det=(res&&(res.applicant||res))||null;
+          if(det){var loc=null;try{loc=serverApplicantToLocal(det)}catch(_){ }got[aid]=loc||det}
+          decorate();
+        },function(){delete asked[aid]});
+      }
+    });
+  }
+  window.r979Decorate=decorate;
+  function later(){try{decorate()}catch(_){ }setTimeout(function(){try{decorate()}catch(_){}},400);setTimeout(function(){try{decorate()}catch(_){}},2500)}
+  if(typeof viewResponses==="function"){var vr=viewResponses;viewResponses=function(){var x=vr.apply(this,arguments);later();return x}}
+  if(typeof route==="function"){var rt=route;route=function(){var x=rt.apply(this,arguments);later();return x}}
+  later();
+}catch(err){try{console.warn("r979",err)}catch(_){}}})();</script>
 </body></html>

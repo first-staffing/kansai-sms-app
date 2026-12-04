@@ -358,6 +358,15 @@ button:focus-visible,textarea:focus-visible{outline:3px solid #93b4ff;outline-of
     if (j && j.ok && j.context) {
       ctx = j.context;
       if (ctx.sender_unknown || !Array.isArray(ctx.recommended_cases) || !ctx.recommended_cases.length) return F.legacy();
+      /* 見た目がまったく同じ案件（同じ施設・同じ条件）は1件にまとめる。同じ施設が何回も並ぶのを防ぐ (2026-12-04) */
+      try {
+        var seenCase = {}, uniq = ctx.recommended_cases.filter(function (c) {
+          if (!c || !c.facility_name) return true;
+          var k = [c.facility_name, c.municipality, c.service_type, c.salary_band_text || c.salary_text, c.hours_short_text].join("|");
+          if (seenCase[k]) return false; seenCase[k] = 1; return true;
+        });
+        if (uniq.length) ctx.recommended_cases = uniq;
+      } catch (e) {}
       loadDraft();
       var was = 0; try { was = Number(localStorage.getItem("fsent:" + F.t) || 0); } catch (e) {}
       try { if (was && Date.now() - was < 30 * 864e5) already(); else render(); } catch (e) { F.legacy(); }

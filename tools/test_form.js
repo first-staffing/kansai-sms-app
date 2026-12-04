@@ -36,6 +36,11 @@ const A = (c, m) => { if (!c) throw new Error(m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const res = [];
+  res.push(await run('同じ施設・同じ条件の案件は1件にまとめる (8件のうち重複5件 → 3件)', { replies: () => { const r = CTX(8); const cs = r.context.recommended_cases; [1, 2].forEach(i => { cs[i] = Object.assign({}, cs[0], { case_id: 'D' + i }); }); [4, 5, 6].forEach(i => { cs[i] = Object.assign({}, cs[3], { case_id: 'D' + i }); }); return r; }, check: (w) => {
+    const cs = w.document.querySelectorAll('.case'); A(cs.length === 3, 'cases ' + cs.length);
+    A(/お近くのお仕事 3件/.test(w.document.body.textContent), '件数の見出し');
+    A(cs[0].getAttribute('data-cid') === 'C0' && cs[1].getAttribute('data-cid') === 'C3' && cs[2].getAttribute('data-cid') === 'C7', '残す案件');
+  } }));
   res.push(await run('中身がすぐ届く → 8件ぜんぶ表示・備考は出さない', { replies: () => CTX(8), check: (w, st) => {
     const cs = w.document.querySelectorAll('.case'); A(cs.length === 8, 'cases ' + cs.length);
     A([...cs].every(c => !c.hidden), '隠れている案件がある'); A(!st.replaced, '従来フォームへ移った');

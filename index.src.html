@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.16.1";
+window.APP_VERSION_LABEL = "v8.16.2";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -17729,4 +17729,51 @@ body.r800list.r800fold #app .r614filterBottom{padding-top:10px;padding-bottom:10
   if(typeof route==="function"){var rt=route;route=function(){var x=rt.apply(this,arguments);hook();return x}}
   hook();setTimeout(hook,1500);
 }catch(e2){try{console.warn("r981",e2)}catch(_){}}})();</script>
+<script id="r987sent_js">
+/* 8.16.2: 送信記録の本文を「実際に開いたSMSの本文」にする。
+   これまでは一覧のカードを描いた時点の本文（フォームURLが入る前）を覚えていて、
+   電話番号をあとから取りに行った人は、URL入りで送っていても記録だけ「URLなし」になっていた。
+   ここで、SMSを開く直前の本文（issueSmsLaunch に渡した本文・SMSリンクの本文）を応募者ごとに覚え、
+   送信済みを記録するときはそれを優先して使う（30分以内）。送る動きそのものは変えない。 */
+(function(){
+  try{
+    var sent={};window.r987Sent=sent;
+    var digits=function(v){return String(v==null?"":v).replace(/[^0-9]/g,"")};
+    var keep=function(id,body){id=String(id||"");body=String(body||"");if(!id||!body)return;sent[id]={body:body,at:Date.now()};try{if(typeof rememberSmsBody==="function")rememberSmsBody(id,body,[])}catch(e){}};
+    if(typeof apiCall==="function"){
+      var api0=apiCall;
+      apiCall=function(req){
+        try{if(req&&req.action==="issueSmsLaunch"&&req.applicant_id&&req.body)keep(req.applicant_id,req.body)}catch(e){}
+        return api0.apply(this,arguments);
+      };
+    }
+    if(typeof smsLink==="function"){
+      var link0=smsLink;
+      smsLink=function(phone,body){
+        var url=link0.apply(this,arguments);
+        try{
+          var d=digits(phone);
+          if(d&&body&&typeof applicants!=="undefined"){
+            var hit=applicants.filter(function(x){return x&&digits(x.phone)===d});
+            if(hit.length===1&&/https?:\/\//.test(String(body)))keep(hit[0].id,body);
+          }
+        }catch(e){}
+        return url;
+      };
+    }
+    if(typeof smsSnapshotFor==="function"){
+      var snap0=smsSnapshotFor;
+      smsSnapshotFor=function(a,extra){
+        try{
+          if(a&&!(extra&&(extra.body_snapshot||extra.case_ids))){
+            var m=sent[String(a.id)];
+            if(m&&m.body&&Date.now()-m.at<30*60000)return {body_snapshot:m.body,case_ids:[],delivery_id:(extra&&extra.delivery_id)||""};
+          }
+        }catch(e){}
+        return snap0.apply(this,arguments);
+      };
+    }
+  }catch(e){}
+})();
+</script>
 </body></html>

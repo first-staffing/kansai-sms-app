@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.13.2";
+window.APP_VERSION_LABEL = "v8.13.3";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -17429,4 +17429,40 @@ body.r800list.r800fold #app .r614filterBottom{padding-top:10px;padding-bottom:10
     };
   }
 }catch(e){try{console.warn("r977",e)}catch(_){}}})();</script>
+<script id="r978gate_js">/* 8.13.3 (2026-12-04): ユーザー指示「巻く時は一気に巻くから修正できひんかな」
+ 14:52ごろ、応募者1人分の詳細 (getApplicant) の問い合わせが50秒で約45件同時に飛び、サーバーが詰まって
+ 求職者の回答フォームが開かなくなった。問い合わせの出どころがどの画面でも、同時に出すのは3件までにする。
+ ・同じ人への問い合わせが重なったら1件にまとめる
+ ・あとから来た問い合わせ (いま押したボタン) を先に出す。裏で先読みしている分 (__bg) は後ろへ回す */
+(function(){try{
+  var MAX=3,running=0,q=[],inflight={};
+  window.r978Stats={max:0,sent:0,merged:0};
+  function pump(){
+    while(running<MAX&&q.length){
+      (function(j){
+        running++;window.r978Stats.sent++;if(running>window.r978Stats.max)window.r978Stats.max=running;
+        var done=function(){running--;delete inflight[j.id];pump()};
+        var p;try{p=Promise.resolve(j.fn())}catch(e){p=Promise.reject(e)}
+        p.then(function(r){done();j.res(r)},function(e){done();j.rej(e)});
+      })(q.shift());
+    }
+  }
+  function gate(fn){
+    return function(req){
+      var self=this;
+      if(!req||req.action!=="getApplicant"||req.__g978)return fn.apply(self,arguments);
+      var id=String(req.applicant_id||"");
+      if(inflight[id]){window.r978Stats.merged++;return inflight[id]}
+      var r2={};for(var k in req)r2[k]=req[k];r2.__g978=1;
+      var p=new Promise(function(res,rej){
+        var j={id:id,res:res,rej:rej,fn:function(){return fn.call(self,r2)}};
+        if(req.__bg)q.push(j);else q.unshift(j);
+      });
+      inflight[id]=p;pump();
+      return p;
+    };
+  }
+  if(typeof apiCall==="function")apiCall=gate(apiCall);
+  if(typeof r618PrevApiCall_==="function")r618PrevApiCall_=gate(r618PrevApiCall_);
+}catch(e){try{console.warn("r978",e)}catch(_){}}})();</script>
 </body></html>

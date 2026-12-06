@@ -2651,6 +2651,13 @@ function updateUserChip(){
   var el=null;try{el=document.getElementById("userChip")}catch(e){el=null}
   if(!el)return;
   var name="";try{name=pingUserName_(window._pingResult)}catch(e){name=""}
+  /* 8.17.1: サーバーにつながっていないときに、既定の「杉本卓也」と出てしまうのを止める */
+  var srv=false;try{srv=!!(CONFIG&&CONFIG.API_URL)}catch(e){}
+  if(!name&&srv){
+    var pr=window._pingResult,em=String((pr&&pr.activeUserEmail)||"").trim();
+    if(em){el.textContent="未登録のアカウントで利用中（"+em+"）";return}
+    el.textContent=(pr||window._pingFailed)?"アカウントを確認できません（スプレッドシートの共有を確認）":"アカウント確認中…";return;
+  }
   if(!name){try{name=currentOpName()||""}catch(e){name=""}}
   el.textContent=name?(name+"さんで利用中"):"利用者未設定";
 }
@@ -2701,7 +2708,7 @@ respSyncStatusHtml=function(){
 function schemaWarningModel(pingRes){var sc=pingRes&&pingRes.schema;if(!sc||sc.ok!==false)return {show:false,missing:[]};return {show:true,missing:Array.isArray(sc.missing)?sc.missing:[]}}
 function schemaWarningText(m){var names=((m&&m.missing)||[]).map(function(x){return typeof x==="string"?x:((x.table||"")+(x.column?"."+x.column:(x.name?"."+x.name:"")))}).filter(Boolean);return "シート列が不足しています: "+(names.slice(0,3).join("、")||"詳細不明")+(names.length>3?" 他 "+(names.length-3)+"件":"")+"（スナップショットが保存されません）"}
 function paintSchemaWarning(){var m=schemaWarningModel(window._pingResult);if(!m.show)return;var html='<span class="badge bad">'+esc(schemaWarningText(m))+"</span>";var el=null;try{el=document.getElementById("schemaWarning")}catch(e){el=null}if(el){el.innerHTML=html;return}var bar=null;try{bar=document.querySelector("#summaryBar")}catch(e){bar=null}if(bar&&bar.insertAdjacentHTML)bar.insertAdjacentHTML("beforeend",'<span id="schemaWarning">'+html+"</span>")}
-function checkServerSchema(){if(!CONFIG.API_URL||typeof apiCall!=="function")return Promise.resolve(null);return apiCall({action:"ping"}).then(function(res){window._pingResult=res;try{paintSchemaWarning()}catch(e){}try{updateUserChip()}catch(e){}return res}).catch(function(){return null})}
+function checkServerSchema(){if(!CONFIG.API_URL||typeof apiCall!=="function")return Promise.resolve(null);return apiCall({action:"ping"}).then(function(res){window._pingResult=res;try{paintSchemaWarning()}catch(e){}try{updateUserChip()}catch(e){}return res}).catch(function(){window._pingFailed=true;try{updateUserChip()}catch(e){}return null})}
 if(window.__APP_LOGIC__){Object.assign(window.__APP_LOGIC__,{queueWarningModel:queueWarningModel,queueWarningText:queueWarningText,respSyncLabel:respSyncLabel,updateUserChip:updateUserChip,schemaWarningModel:schemaWarningModel,schemaWarningText:schemaWarningText,checkServerSchema:checkServerSchema,pingUserName_:pingUserName_,gasRunAvailable:gasRunAvailable,postJson_:postJson_,gasApplicantRouteRedirect_:gasApplicantRouteRedirect_,getLsAvailable:function(){return LS_AVAILABLE}})}
 try{updateUserChip()}catch(e){}
 try{if(!window._r69ApplicantRoute)checkServerSchema()}catch(e){}
@@ -14630,7 +14637,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.17.0";
+window.APP_VERSION_LABEL = "v8.17.1";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 

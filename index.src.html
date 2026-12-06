@@ -14630,7 +14630,7 @@ window._r656 = "9.3.26";
     };
   }
 })();
-window.APP_VERSION_LABEL = "v8.16.2";
+window.APP_VERSION_LABEL = "v8.17.0";
 try { r621PaintVersion_(); } catch(e) {}
 </script>
 
@@ -17776,4 +17776,144 @@ body.r800list.r800fold #app .r614filterBottom{padding-top:10px;padding-bottom:10
   }catch(e){}
 })();
 </script>
+<style id="r990css">
+#r990bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 14px;background:var(--surface);border-bottom:1px solid var(--border);font-size:13px}
+#r990bar b{margin-right:2px}
+#r990bar button{min-height:36px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:#fff;font-weight:700;font-size:13px}
+#r990bar button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+#r990bar small{font-weight:400;opacity:.8}
+.r990note{margin:6px 0;padding:6px 10px;border-radius:8px;background:#eef4ff;font-size:13px}
+@media (max-width:640px){#r990bar{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;padding:4px 10px}}
+</style>
+<script id="r990branch_js">/* 8.17.0 (2026-12-06): ユーザー指示「支店ごとに表示できるように。4支店に分ける」
+ 支店: 大阪北・大阪南・京都・兵庫。関西の応募者を住所(府県・市区町村)で振り分ける。
+ - 兵庫県 → 兵庫支店。京都府・奈良県・滋賀県・和歌山県(＝大阪・兵庫以外の府県) → 京都支店。
+ - 大阪府は市区町村で大阪北／大阪南。指示の一覧＋都島区・交野市は北、泉州は南(ユーザー回答 2026-12-06)。
+ - 大阪府で市区町村が空・「大阪市」だけ等で決められない人は「支店不明」。全支店のときだけ出る。
+ 画面上の切り替え式(端末ごとに覚える)。応募者一覧はサーバーの絞り込みに支店の条件を足す。
+ 回答一覧は支店外の人のカードを隠す。入口の件数はサーバー集計(市区町村別)から支店ごとに数える。 */
+(function(){try{
+  var NAMES={"":"全支店",north:"大阪北",south:"大阪南",kyoto:"京都",hyogo:"兵庫"};
+  var ORDER=["","north","south","kyoto","hyogo"];
+  var W=function(a){return a.split(" ")};
+  var NORTH=W("大阪市福島区 大阪市此花区 大阪市西区 大阪市港区 大阪市旭区 大阪市城東区 大阪市鶴見区 大阪市北区 大阪市中央区 大阪市東淀川区 大阪市西淀川区 大阪市淀川区 大阪市都島区 吹田市 高槻市 茨木市 摂津市 三島郡島本町 守口市 枚方市 寝屋川市 大東市 門真市 豊中市 池田市 箕面市 豊能郡豊能町 豊能郡能勢町 交野市");
+  var SOUTH=W("大阪市大正区 大阪市天王寺区 大阪市浪速区 大阪市東成区 大阪市生野区 大阪市阿倍野区 大阪市住吉区 大阪市東住吉区 大阪市西成区 大阪市住之江区 大阪市平野区 堺市 堺市堺区 堺市中区 堺市東区 堺市西区 堺市南区 堺市北区 堺市美原区 富田林市 河内長野市 松原市 羽曳野市 大阪狭山市 南河内郡太子町 南河内郡河南町 南河内郡千早赤阪村 八尾市 柏原市 藤井寺市 東大阪市 四條畷市 高石市 岸和田市 泉大津市 貝塚市 泉佐野市 和泉市 泉南市 阪南市 泉北郡忠岡町 泉南郡熊取町 泉南郡田尻町 泉南郡岬町");
+  var SET={};NORTH.forEach(function(m){SET[m]="north"});SOUTH.forEach(function(m){SET[m]="south"});
+  /* 住所の書き方のゆれ (実データで見つかったもの) */
+  var FIX={"四条畷市":"四條畷市","守⼝市":"守口市","大阪狭市":"大阪狭山市","泉大津千原町":"泉大津市","枚方長尾元町":"枚方市"};
+  var KYOTO_PREFS=["京都府","奈良県","滋賀県","和歌山県"];
+  function norm(m){m=String(m==null?"":m).trim();try{m=m.normalize("NFKC")}catch(e){}if(FIX[m])return FIX[m];if(SET[m])return m;
+    if(/^(北|中央|西|港|旭|城東|鶴見|福島|此花|東淀川|西淀川|淀川|都島|大正|天王寺|浪速|東成|生野|阿倍野|住吉|東住吉|西成|住之江|平野)区$/.test(m))return "大阪市"+m;
+    var k=Object.keys(SET);for(var i=0;i<k.length;i++){if(k[i].length>=3&&m.indexOf(k[i])===0)return k[i]}
+    return m}
+  function branchOf(pref,muni){
+    pref=String(pref||"");
+    if(pref==="兵庫県")return "hyogo";
+    if(pref==="大阪府"){var m=norm(muni);return SET[m]||"unknown"}
+    if(pref)return "kyoto";
+    return "unknown";
+  }
+  window.r990BranchOf=branchOf;
+  function cur(){try{if(typeof state!=="undefined"&&state.area!=="kansai")return ""}catch(e){}var b="";try{b=localStorage.getItem("r990branch")||""}catch(e){}return NAMES[b]&&b?b:""}
+  window.r990Cur=cur;
+  function setB(b){try{localStorage.setItem("r990branch",b||"")}catch(e){}try{state.visible=20}catch(e){}try{route()}catch(e){}}
+  window.r990Set=setB;
+  /* サーバー集計 (市区町村別) から支店の人数を数える */
+  function counts(){
+    var sm=window._r6ApplicantSummary,ar=sm&&sm.areas&&sm.areas.kansai;var mbp=ar&&ar.muni_by_pref;
+    if(!mbp)return null;var c={north:0,south:0,kyoto:0,hyogo:0,unknown:0,osakaMunis:{north:[],south:[]}};
+    Object.keys(mbp).forEach(function(pref){Object.keys(mbp[pref]||{}).forEach(function(m){var b=branchOf(pref,m);c[b]=(c[b]||0)+(mbp[pref][m]||0);if(pref==="大阪府"&&(b==="north"||b==="south"))c.osakaMunis[b].push(m)})});
+    /* 市区町村が空の人は muni_by_pref に入らないので、府県の合計との差を足す */
+    var pc=ar.pref_counts||{};
+    Object.keys(pc).forEach(function(pref){var inM=0;Object.keys(mbp[pref]||{}).forEach(function(m){inM+=mbp[pref][m]||0});var rest=(pc[pref]||0)-inM;if(rest>0){var b=branchOf(pref,"");c[b]=(c[b]||0)+rest}});
+    return c;
+  }
+  window.r990Counts=counts;
+  function barHtml(){
+    var b=cur(),c=counts();
+    var h='<b>支店</b>'+ORDER.map(function(k){
+      var n=(c&&k)?c[k]:null;
+      return '<button type="button" aria-pressed="'+(b===k)+'" onclick="r990Set(\''+k+'\')">'+NAMES[k]+(n!=null?' <small>'+n.toLocaleString()+'名</small>':'')+'</button>';
+    }).join("");
+    if(c&&c.unknown&&!b)h+='<small>住所で支店を決められない人 '+c.unknown+'名</small>';
+    return h;
+  }
+  function paintBar(){
+    try{
+      var bar=document.getElementById("r990bar");
+      var area="";try{area=state.area}catch(e){}
+      if(area!=="kansai"){if(bar)bar.remove();return}
+      var sb=document.getElementById("summaryBar");if(!sb)return;
+      if(!bar){bar=document.createElement("div");bar.id="r990bar";bar.setAttribute("role","group");bar.setAttribute("aria-label","支店の切り替え");sb.insertAdjacentElement("afterend",bar)}
+      var html=barHtml();if(bar._h!==html){bar.innerHTML=html;bar._h=html}
+    }catch(e){}
+  }
+  window.r990Paint=paintBar;
+  if(typeof renderSummary==="function"){var rs=renderSummary;renderSummary=function(){var r=rs.apply(this,arguments);paintBar();return r}}
+  /* 応募者一覧: サーバーの絞り込みに支店の条件を足す */
+  function osakaMunis(b){
+    var c=counts(),list=(c&&c.osakaMunis[b]&&c.osakaMunis[b].length)?c.osakaMunis[b].slice():[];
+    (b==="north"?NORTH:SOUTH).forEach(function(m){if(list.indexOf(m)<0)list.push(m)});
+    Object.keys(FIX).forEach(function(k){if(SET[FIX[k]]===b&&list.indexOf(k)<0)list.push(k)});
+    return list;
+  }
+  if(typeof serverFilterForList_==="function"){
+    var sf=serverFilterForList_;
+    serverFilterForList_=function(){
+      var f=sf.apply(this,arguments);var b=cur();if(!b||!f)return f;
+      var NONE=["__r990_none__"];
+      if(b==="hyogo"){if(f.prefecture&&f.prefecture!=="兵庫県")f.municipalities=NONE;else f.prefecture="兵庫県"}
+      else if(b==="kyoto"){if(f.prefecture&&KYOTO_PREFS.indexOf(f.prefecture)<0)f.municipalities=NONE;else f.prefectures=KYOTO_PREFS.slice()}
+      else{
+        if(f.prefecture&&f.prefecture!=="大阪府"){f.municipalities=NONE}
+        else{
+          f.prefecture="大阪府";var ms=osakaMunis(b);
+          if(f.municipalities&&f.municipalities.length){var keep=f.municipalities.filter(function(m){return branchOf("大阪府",m)===b});f.municipalities=keep.length?keep:NONE}
+          else f.municipalities=ms;
+        }
+      }
+      return f;
+    };
+  }
+  if(typeof _r6ListKey==="function"){var lk=_r6ListKey;_r6ListKey=function(){return lk.apply(this,arguments)+"|br:"+cur()}}
+  /* 端末の名簿で絞る場合 (サーバー接続前・ローカル表示) も同じ振り分けで絞る */
+  if(typeof filteredCompute==="function"){
+    var fc=filteredCompute;
+    filteredCompute=function(){
+      var r=fc.apply(this,arguments);var b=cur();
+      if(!b||!Array.isArray(r))return r;
+      return r.filter(function(a){return a&&branchOf(a.prefecture,a.municipality)===b});
+    };
+  }
+  if(typeof filtered==="function"){var fl=filtered;filtered=function(){var b=cur();if(!b)return fl.apply(this,arguments);return filteredCompute()}}
+  /* 回答一覧: 支店外の人のカードを隠す */
+  var asked={},got={};
+  function personOf(aid){var a=null;try{a=r6161FindApplicant_(aid)}catch(e){}return a||got[aid]||null}
+  function filterResp(){
+    var b=cur();var app=document.getElementById("app");if(!app)return;
+    var old=app.querySelector(".r990note");if(old)old.remove();
+    var cards=app.querySelectorAll("[data-resp]");if(!cards.length)return;
+    var shown=0,hidden=0,unknown=0;
+    [].forEach.call(cards,function(card){
+      if(!b){card.style.display="";return}
+      var rid=card.getAttribute("data-resp"),aid="";
+      try{var r=(state.responses||[]).find(function(x){return String(x.id)===String(rid)});aid=r&&r.applicant_id||""}catch(e){}
+      if(!aid){var bt=card.querySelector('button[onclick^="openDetail("]');var m=bt&&String(bt.getAttribute("onclick")).match(/openDetail\('([^']+)'/);aid=m?m[1]:""}
+      var a=aid?personOf(aid):null;
+      if(!a&&aid&&!asked[aid]&&typeof apiCall==="function"){asked[aid]=1;
+        try{Promise.resolve(apiCall({action:"getApplicant",applicant_id:aid,__bg:1})).then(function(res){var d=res&&(res.applicant||res);if(d&&(d.prefecture||d.municipality!=null)){got[aid]=d;filterResp()}}).catch(function(){})}catch(e){}}
+      if(!a){card.style.display="";unknown++;shown++;return}
+      var ok=branchOf(a.prefecture,a.municipality)===b;
+      card.style.display=ok?"":"none";if(ok)shown++;else hidden++;
+    });
+    if(b){var n=document.createElement("p");n.className="r990note";
+      n.textContent=NAMES[b]+"支店の回答だけ表示中（"+shown+"件"+(hidden?"・ほかの支店 "+hidden+"件は非表示":"")+(unknown?"・住所確認中 "+unknown+"件は表示":"")+"）。上の「全支店」で全部に戻ります。";
+      var first=cards[0];first.parentNode.insertBefore(n,first)}
+  }
+  window.r990FilterResp=filterResp;
+  if(typeof viewResponses==="function"){var vr=viewResponses;viewResponses=function(){var r=vr.apply(this,arguments);try{filterResp()}catch(e){}return r}}
+  try{window.addEventListener("hashchange",function(){setTimeout(paintBar,0)})}catch(e){}
+  setInterval(function(){try{paintBar();if(String(location.hash||"").indexOf("#/responses")===0&&cur())filterResp()}catch(e){}},4000);
+  setTimeout(paintBar,0);
+}catch(e){try{console.warn("r990",e)}catch(_){}}})();</script>
 </body></html>

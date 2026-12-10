@@ -138,6 +138,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
       + (c.st ? "<small>最寄り：" + esc(/駅$/.test(c.st) ? c.st : c.st + "駅") + "</small>" : "")
       + (p.pay ? '<small class="pay">' + esc(p.pay) + "</small>" : "")
       + (p.shift ? "<small>" + esc(p.shift) + "</small>" : "")
+      + (c.consult_text ? "<small>" + esc(c.consult_text) + "</small>" : "")
       + "</span></button>";
   }
 

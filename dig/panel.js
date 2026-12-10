@@ -1,9 +1,10 @@
 (async () => {
-const VER = '8.1';
+const VER = '8.2';
 const KEY = 'fsDig.v1';
 const LOGKEY = 'fsDig.log';
 if (!/duo\.arrove\.jp$/.test(location.hostname)) { alert('Arrove Duo の画面で押してください'); return; }
 const ASSIST = /^\/(intake|staff)\/[0-9A-Za-z]{16,}/.test(location.pathname);
+const PEEK = ASSIST && window.__fsdigPeek === true; window.__fsdigPeek = false;
 if (!ASSIST && !location.pathname.startsWith('/intake')) { if (confirm('応募対応の画面に移動します。移動後にもう一度ボタンを押してください（求職者のページで押すと「近くの案件」が開きます）')) location.href = '/intake'; return; }
 if (!Array.isArray(window.__fsdigNG) || window.__fsdigNG.length < 100) { alert('NGリストを読み込めていないため、止めました（NGの人に送らないための安全装置です）。拡張機能を入れ直してください。'); return; }
 document.getElementById('fsdig')?.remove();
@@ -50,6 +51,8 @@ if (!st.api) st.api = API_DEFAULT.api;
 if (!st.apiKey && API_DEFAULT.key.indexOf('__') < 0) st.apiKey = API_DEFAULT.key;
 const apiOn = () => !!(st.api || '').trim();
 const DPAGE = 'https://first-staffing.github.io/kansai-sms-app/d?b=';
+const FOLLOWKEY = 'fsDig.follow';
+const FOLLOW = (() => { const f = load(FOLLOWKEY, null); return (f && HASH.tel && f.ph === HASH.tel && Date.now() - f.t < 30 * 60000 && Array.isArray(f.ids) && f.ids.length) ? f : null; })();
 async function api(params, post) {
 if (!apiOn()) throw new Error('案件ページサーバーが未設定です（「詳しい設定」でURLを入れてください）');
 const body = Object.assign({}, params);
@@ -240,16 +243,44 @@ const css = `#fsdig{position:fixed;top:16px;right:16px;width:470px;max-height:ca
 const cssM = `@media (max-width:640px){#fsdig{top:auto!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;max-height:86vh;border-radius:16px 16px 0 0;font-size:15px}#fsdig button{padding:11px 10px;min-height:44px}#fsdig input,#fsdig select,#fsdig textarea{font-size:16px;padding:8px}#fsdig input[type=number]{width:84px}#fsdig input[type=checkbox]{width:20px;height:20px}#fsdig .areas{grid-template-columns:1fr 1fr}#fsdig .row{flex-wrap:wrap}#fsdig .hd{cursor:default}#fsdig .list{max-height:38vh}#fsdig td,#fsdig th{padding:7px 4px}}`;
 
 // ===== 応募者の近くの案件（応募者のページで押したとき） =====
-async function runAssist() {
-document.getElementById('fsassist')?.remove();
-const A = { addr: '', name: '', job: '', loc: null, approx: false };
+const isKansaiAddr = a => { const v = guessAddr((a || '').replace(/\s+/g, '')); return KANSAI.some(p => v.startsWith(p)); };
+async function readApplicant() {
+const A = { addr: '', name: '', job: '', ph: '', loc: null, approx: false };
 const pickProfile = root => { const seen = new Set(); let best = null; const walk = (o, d) => { if (!o || typeof o !== 'object' || seen.has(o) || d > 12) return; seen.add(o); if (o.appliedProfile && typeof o.appliedProfile === 'object' && !best) best = o; else if (o.address && typeof o.address === 'object' && (o.address.prefecture || o.address.city) && !best) best = { appliedProfile: o }; for (const v of Object.values(o)) walk(v, d + 1); }; walk(root, 0); return best; };
 try {
 const r = await fetch(location.pathname + '.data' + location.search, { credentials: 'include' });
-if (r.ok) { const d = dec(await r.text()); const hit = pickProfile(d); if (hit) { const p = hit.appliedProfile || {}; A.addr = fullAddr(p.address || {}); A.name = (p.name || '').replace(/\/.*/, ''); A.job = (hit.appliedJobType && hit.appliedJobType.jobName) || ''; if (p.geoPoint && typeof p.geoPoint.latitude === 'number') A.loc = { lat: p.geoPoint.latitude, lng: p.geoPoint.longitude }; } }
+if (r.ok) { const d = dec(await r.text()); const hit = pickProfile(d); if (hit) { const p = hit.appliedProfile || {}; A.addr = fullAddr(p.address || {}); A.name = (p.name || '').replace(/\/.*/, ''); A.ph = P(p.phoneNumber && p.phoneNumber.value); A.job = (hit.appliedJobType && hit.appliedJobType.jobName) || ''; if (p.geoPoint && typeof p.geoPoint.latitude === 'number') A.loc = { lat: p.geoPoint.latitude, lng: p.geoPoint.longitude }; } }
 } catch (e) {}
 if (!A.addr) { const m = /(京都府|大阪府|兵庫県|奈良県|滋賀県|和歌山県)[^\s、,，（(]{2,30}/.exec(document.body.innerText || ''); if (m) A.addr = m[0]; }
 A.job = /看護/.test(A.job) ? '看護' : /介護|ヘルパー|ケア/.test(A.job) ? '介護' : '';
+return A;
+}
+async function runPeek() {
+const S = Object.assign({ km: 10, days: 30, job: '', fts: [], peekOff: false }, load('fsDig.assist', {})); if (S.peekOff) return;
+if (document.getElementById('fsassist') || document.getElementById('fsdig')) return;
+const path = location.pathname; const A = await readApplicant();
+if (!A.addr || !isKansaiAddr(A.addr)) return; // 住所が関西の人だけ
+let loc = A.loc;
+if (!loc) { const full = guessAddr(A.addr.replace(/\s+/g, '')); let g = await geocode(full).catch(() => null); if (!g) { const mk = muniKey(full); if (mk && mk !== full) g = await geocode(mk).catch(() => null); } if (g) loc = { lat: g.lat, lng: g.lng }; }
+if (!loc) return;
+const cases = await loadCases(); if (location.pathname !== path) return;
+const from = new Date(Date.now() - 30 * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }).replace(/-/g, '/');
+const near = cases.filter(c => c.lat && (c.job === '介護' || c.job === '看護') && (!A.job || c.job === A.job) && (c.d || '') >= from).map(c => ({ c, km: hav(loc, { lat: c.lat, lng: c.lon }) / 1000 })).filter(x => x.km <= 10).sort((a, b) => (b.c.d || '').localeCompare(a.c.d || '') || a.km - b.km);
+window.__fsdigPeekInfo = { name: A.name, job: A.job, n: near.length };
+if (!near.length) return;
+document.getElementById('fspeek')?.remove();
+const pk = document.createElement('div'); pk.id = 'fspeek';
+pk.style.cssText = 'position:fixed;right:18px;bottom:64px;width:310px;z-index:2147483646;background:#fff;border:1px solid #cfd6e4;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.22);font:13px/1.5 -apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;color:#1d2433;padding:10px 12px';
+pk.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b>近くの案件${near.length > 3 ? '（' + near.length + '件中3件）' : ''}</b><button data-p="close" style="border:0;background:none;font-size:16px;cursor:pointer;color:#667085">×</button></div>
+<div style="color:#667085;font-size:12px">${esc(A.name || '')}${A.name ? ' さん・' : ''}${A.job ? esc(A.job) + '・' : ''}10km以内・30日以内</div>
+${near.slice(0, 3).map(({ c, km }) => `<div style="border-top:1px solid #eef1f6;padding:5px 0"><b>${esc(c.n)}</b><br><span style="color:#667085;font-size:12px">${esc((c.d || '').slice(5))}取得・${esc(c.svc || c.ft || '')}・${esc(c.city || cityOf(c.a))} ${km.toFixed(1)}km</span></div>`).join('')}
+<div style="display:flex;gap:6px;margin-top:6px"><button data-p="more" style="flex:1;font:inherit;cursor:pointer;border-radius:8px;border:1px solid #1f6feb;background:#1f6feb;color:#fff;padding:6px 8px">もっと見る・この人に送る</button><button data-p="off" style="font:inherit;font-size:11px;cursor:pointer;border-radius:8px;border:1px solid #cfd6e4;background:#f6f8fb;padding:6px 8px">自動で出さない</button></div>`;
+document.body.appendChild(pk);
+pk.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p === 'close') pk.remove(); if (b.dataset.p === 'off') { S.peekOff = true; save('fsDig.assist', Object.assign(load('fsDig.assist', {}), { peekOff: true })); pk.remove(); } if (b.dataset.p === 'more') { pk.remove(); await runAssist(); } });
+}
+async function runAssist() {
+document.getElementById('fsassist')?.remove();
+const A = await readApplicant();
 const S = Object.assign({ km: 10, days: 30, job: '', fts: [] }, load('fsDig.assist', {}));
 const ab = document.createElement('div'); ab.id = 'fsassist';
 ab.innerHTML = `<style>#fsassist{position:fixed;top:16px;right:16px;width:440px;max-height:calc(100vh - 32px);overflow:auto;z-index:2147483647;background:#fff;border:1px solid #cfd6e4;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.25);font:13px/1.5 -apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;color:#1d2433}#fsassist *{box-sizing:border-box}#fsassist .hd{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid #e6eaf2;position:sticky;top:0;background:#fff}#fsassist .bd{padding:10px 12px}#fsassist button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #cfd6e4;background:#f6f8fb;padding:5px 8px}#fsassist .on{background:#1f6feb;color:#fff;border-color:#1f6feb}#fsassist input,#fsassist select{font:inherit;border:1px solid #cfd6e4;border-radius:6px;padding:4px 6px}#fsassist .row{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap}#fsassist .muted{color:#667085;font-size:12px}#fsassist .c{border-top:1px solid #eef1f6;padding:6px 0}#fsassist .det{background:#f6f8fb;border-radius:8px;padding:6px 8px;margin-top:4px;font-size:12px;white-space:pre-wrap;word-break:break-all}@media (max-width:640px){#fsassist{top:auto;left:0;right:0;bottom:0;width:100%;max-height:86vh;border-radius:16px 16px 0 0}}</style>
@@ -262,10 +293,13 @@ ab.innerHTML = `<style>#fsassist{position:fixed;top:16px;right:16px;width:440px;
 <select data-y="days"><option value="7">取得 7日以内</option><option value="14">14日以内</option><option value="30">30日以内</option><option value="90">90日以内</option><option value="0">期間なし</option></select></div>
 <div class="row" data-y="fts"></div>
 <div data-y="res"><p class="muted">読み込み中…</p></div>
+<div data-y="fol" style="position:sticky;bottom:0;background:#fff;border-top:1px solid #e6eaf2;padding:8px 0 2px;margin-top:6px"></div>
 </div>`;
 document.body.appendChild(ab);
 const $a = s => ab.querySelector(s);
 $a('[data-y=job]').value = A.job || S.job || ''; $a('[data-y=days]').value = String(S.days);
+const PICK = new Set();
+const drawFol = () => { const el = $a('[data-y=fol]'); if (!el) return; if (!apiOn()) { el.innerHTML = ''; return; } const why = !A.ph ? 'この人の電話番号が読めないため、送れません' : !isKansaiAddr($a('[data-y=addr]').value.trim() || A.addr) ? '住所が関西の人だけ送れます' : ''; const called = el.querySelector('[data-z=called]'); const on = called ? called.checked : true; el.innerHTML = `<div style="font-size:12px"><b>電話がつながらなかったとき</b>：案件にチェック → この人だけにフォームを送れます（10件まで）</div>${why ? `<div class="muted" style="color:#b42318">${why}</div>` : `<label style="font-size:12px;display:block;margin:3px 0"><input type="checkbox" data-z="called" ${on ? 'checked' : ''}> 電話した（文面に「先ほどお電話しました」を入れる）</label><button data-x="follow" class="${PICK.size ? 'on' : ''}" ${PICK.size ? '' : 'disabled'} style="width:100%">選んだ ${PICK.size}件のフォームをこの人に送る（送信画面の手前まで）</button>`}`; };
 let cases = []; try { cases = await loadCases(); } catch (er) { $a('[data-y=res]').innerHTML = `<p class="muted">${esc(er.message)}</p>`; }
 const locate = async () => { if (A.loc && A.addr === $a('[data-y=addr]').value.trim()) return A.loc; A.addr = $a('[data-y=addr]').value.trim(); if (!A.addr) return null; const full = guessAddr(A.addr.replace(/\s+/g, '')); let g = null; for (let cut = full; cut && !g; ) { g = await geocode(cut).catch(() => null); if (g) break; const mk = muniKey(cut); if (mk && mk !== cut) { cut = mk; continue; } break; } A.approx = !!g; A.loc = g ? { lat: g.lat, lng: g.lng } : null; return A.loc; };
 const draw = async () => {
@@ -279,22 +313,24 @@ const ftCount = {}; for (const x of near) { const f = x.c.svc || x.c.ft || 'そ�
 S.fts = (S.fts || []).filter(f => ftCount[f]);
 $a('[data-y=fts]').innerHTML = '<span class="muted">施設形態：</span>' + Object.entries(ftCount).sort((a, b) => b[1] - a[1]).map(([f, n]) => `<button data-ft="${esc(f)}" class="${S.fts.includes(f) ? 'on' : ''}">${esc(f)} ${n}</button>`).join(' ');
 const list = near.filter(x => !S.fts.length || S.fts.includes(x.c.svc || x.c.ft || 'その他')).sort((a, b) => (b.c.d || '').localeCompare(a.c.d || '') || a.km - b.km).slice(0, 60);
-res.innerHTML = `<p class="muted" style="margin:6px 0">${A.approx ? '' : ''}${list.length}件（取得日が新しい順）。距離は直線です。</p>` + (list.map(({ c, km }) => `<div class="c"><div style="display:flex;justify-content:space-between;gap:6px"><span><b>${esc(c.n)}</b><br><span class="muted">${esc((c.d || '').slice(5))}取得・${esc(c.job)}・${esc(c.svc || c.ft || '')}・${esc(c.city || cityOf(c.a))} ${km.toFixed(1)}km${c.hours ? '・' + esc(c.hours) : ''}</span></span><span style="white-space:nowrap"><button data-det="${esc(c.id)}">詳細</button> <button data-cp="${esc(c.id)}">コピー</button></span></div><div class="det" data-detbox="${esc(c.id)}" style="display:none"></div></div>`).join('') || '<p class="muted">条件に合う案件がありません。距離や期間を広げてください。</p>');
+res.innerHTML = `<p class="muted" style="margin:6px 0">${A.approx ? '' : ''}${list.length}件（取得日が新しい順）。距離は直線です。</p>` + (list.map(({ c, km }) => `<div class="c"><div style="display:flex;justify-content:space-between;gap:6px"><span style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" data-pick="${esc(c.id)}" ${PICK.has(c.id) ? 'checked' : ''} style="width:17px;height:17px;margin-top:2px;flex:none"><span><b>${esc(c.n)}</b><br><span class="muted">${esc((c.d || '').slice(5))}取得・${esc(c.job)}・${esc(c.svc || c.ft || '')}・${esc(c.city || cityOf(c.a))} ${km.toFixed(1)}km${c.hours ? '・' + esc(c.hours) : ''}</span></span></span><span style="white-space:nowrap"><button data-det="${esc(c.id)}">詳細</button> <button data-cp="${esc(c.id)}">コピー</button></span></div><div class="det" data-detbox="${esc(c.id)}" style="display:none"></div></div>`).join('') || '<p class="muted">条件に合う案件がありません。距離や期間を広げてください。</p>');
+drawFol();
 };
 ab.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return;
 if (b.dataset.x === 'close') ab.remove();
 if (b.dataset.x === 'go') await draw();
 if (b.dataset.x === 'main') { ab.remove(); location.href = '/intake'; }
+if (b.dataset.x === 'follow') { if (!PICK.size || !A.ph) return; const called = $a('[data-z=called]'); save(FOLLOWKEY, { ph: A.ph, name: A.name, ids: [...PICK].slice(0, 10), called: !called || called.checked, t: Date.now() }); b.disabled = true; b.textContent = '応募対応の画面に移ります…'; location.href = '/intake#fs_tel=' + A.ph; return; }
 if (b.dataset.ft) { const f = b.dataset.ft; S.fts = S.fts.includes(f) ? S.fts.filter(x => x !== f) : [...S.fts, f]; await draw(); }
 const id = b.dataset.det || b.dataset.cp; const c = id && cases.find(x => x.id === id); if (!c) return;
 if (b.dataset.det) { const box2 = ab.querySelector(`[data-detbox="${id}"]`); if (box2.style.display === 'none') { box2.textContent = [`住所：${c.a}`, c.tanto ? `施設の担当：${c.tanto}` : '', c.ftel ? `施設の電話：${c.ftel}` : '', c.hours ? `勤務時間：${c.hours}` : '', c.shift ? `勤務帯：${c.shift}` : '', `取得日：${c.d || ''}`, c.o || ''].filter(Boolean).join('\n'); box2.style.display = ''; b.textContent = '閉じる'; } else { box2.style.display = 'none'; b.textContent = '詳細'; } }
 if (b.dataset.cp) { const t = `${c.n}（${c.city || cityOf(c.a)}・${c.svc || c.ft || ''}・${c.job}）${c.hours ? ' ' + c.hours : ''}`; try { await navigator.clipboard.writeText(t); b.textContent = 'コピー済'; } catch (er) { prompt('コピーしてください', t); } }
 });
-ab.addEventListener('change', async e => { if (e.target.dataset.y) await draw(); });
+ab.addEventListener('change', async e => { const pid = e.target.dataset.pick; if (pid !== undefined) { if (e.target.checked) { if (PICK.size >= 10) { e.target.checked = false; return; } PICK.add(pid); } else PICK.delete(pid); drawFol(); return; } if (e.target.dataset.z) return; if (e.target.dataset.y) await draw(); });
 ab.addEventListener('keydown', async e => { if (e.key === 'Enter' && e.target.dataset.y === 'addr') await draw(); });
 if (cases.length) await draw();
 }
-if (ASSIST) { await runAssist(); return; }
+if (ASSIST) { if (PEEK) { try { await runPeek(); } catch (e) {} } else await runAssist(); return; }
 const box = document.createElement('div'); box.id = 'fsdig';
 box.innerHTML = `<style>${css}${cssM}</style><div class="hd"><h3>掘り起こしSMS <span class="muted">v${VER}</span></h3><button data-a="close">閉じる</button></div>
 <div class="mini" data-v="mini"></div>
@@ -303,7 +339,7 @@ ${window.__fsdigMorning ? '<div class="warn" data-v="mprompt"><b>朝の準備</b
 <div class="steps"><span data-step="1" class="on">① 条件</span><span data-step="2">② 候補を作る</span><span data-step="3">③ 上から送る</span></div>
 <div class="sum" data-v="sum" style="display:none"><span data-v="sumtxt"></span><button data-a="edit">条件を変える</button></div>
 <div data-v="setup">
-${HASH.tel ? `<div class="warn">反響管理から開きました：電話番号 <b>${esc(HASH.tel)}</b> の人だけで候補を作ります（エリアは関係なし）。</div>` : ''}
+${HASH.tel && FOLLOW ? `<div class="warn" data-v="follownote">「近くの案件」から開きました：<b>${esc(FOLLOW.name || HASH.tel)}</b> さん1人あてに、選んだ案件${FOLLOW.ids.length}件のフォームを用意します。自動で始まらないときは「候補を作る」を押してください。</div>` : HASH.tel ? `<div class="warn">反響管理から開きました：電話番号 <b>${esc(HASH.tel)}</b> の人だけで候補を作ります（エリアは関係なし）。</div>` : ''}
 <div class="row" style="margin:0 0 6px"><button class="pri" data-a="cases" style="flex:1">案件から送る（複数選んで束ねる）</button></div>
 <div class="row" style="margin:0 0 10px"><button data-a="freshrun" style="flex:1">新着案件でワンタップ（昨日・今日の案件を自動で束ねる）</button></div>
 <p class="muted" style="margin:0 0 6px">エリアや住所から送るときは、ここから</p>
@@ -459,11 +495,16 @@ const b = $('[data-a=run]'); const pend = load(PENDKEY, []);
 const hk = fsHankyo(pend.length ? pend : undefined);
 const quick = await Promise.race([hk.then(() => 'ok', e => e && e.code === 'popup' ? 'popup' : 'ok'), sleep(80).then(() => 'ok')]);
 if (quick === 'popup') { $('[data-v=hk]').innerHTML = '<div class="warn">反響管理の窓（ポップアップ）が止められたので、自動では始められませんでした。<b>「候補を作る」を押してください。</b>アドレスバー右端のポップアップの表示で「常に許可」にすると、次からは自動で始まります。</div>'; return; }
-await run(b, hk, pend.length, true);
+const opts = await takeFollow();
+await run(b, hk, pend.length, true, opts);
 }
+var followUsed = false;
+async function takeFollow() { if (!FOLLOW || followUsed) return undefined; followUsed = true; save(FOLLOWKEY, null); try { CASES = await loadCases(); const cs = CASES.filter(c => FOLLOW.ids.includes(c.id)); if (cs.length) return { cases: cs, follow: FOLLOW }; } catch (e) {} return undefined; }
 async function run(b, hkPromise, pendN, auto, opts) {
 const morning = !!(opts && opts.morning);
-const bundles = (opts && opts.cases && opts.cases.length) ? await makeBundles(opts.cases) : null;
+const follow = (opts && opts.follow) || null;
+let bundles = (opts && opts.cases && opts.cases.length) ? await makeBundles(opts.cases) : null;
+if (follow && bundles && bundles.length) { const all = bundles.flatMap(b => b.cases).slice(0, 10); const b0 = bundles[0]; const cities = [...new Set(all.map(c => c.city || cityOf(c.a)).filter(Boolean))]; const jobs = [...new Set(all.map(c => c.job === '看護' ? '看護' : '介護'))]; bundles = [Object.assign({}, b0, { cases: all, job: jobs[0], jobText: jobs.join('・'), cities, label: cities.slice(0, 2).join('・') + (cities.length > 2 ? 'ほか' : ''), radM: Infinity, people: [], follow: true, called: !!follow.called })]; }
 b.disabled = true; setStep(2); out.innerHTML = '<div class="bar"><i data-v="barv"></i></div><p class="muted" data-v="prog">準備中…</p>';
 let stepN = 0; const total = 1 + SEARCH.length + 2; let lastKey = '';
 const prog = m => { const key = m.startsWith('「') ? m : /^(スタッフ|マッチング)/.test(m) ? m.split('：')[0] : /受け取り中/.test(m) ? 'hk' : lastKey; if (key !== lastKey) { lastKey = key; stepN = Math.min(total, stepN + 1); } const p = $('[data-v=prog]'); if (p) p.textContent = m; const bv = $('[data-v=barv]'); if (bv) bv.style.width = Math.round(stepN / total * 100) + '%'; };
@@ -478,7 +519,7 @@ const entryFrom = Date.now() - (Number(st.entryDays) || 0) * 86400000;
 const hkEntry = new Set(hk.entries.filter(e => { const t = Date.parse(String(e.date || '').replace(/\//g, '-')); return isNaN(t) || t >= entryFrom; }).map(e => P(e.phone)).filter(Boolean));
 const digN = 0;
 $('[data-v=hk]').textContent = `反響管理：配信停止 ${hkNg.size}件・最近のエントリー ${hkEntry.size}件（案件ページの応募も含む）を受け取りました${pendN && hk.saved != null ? `（未送信だった送信記録 ${hk.saved}件も保存）` : ''}`;
-const rad = RAD() && !morning && !bundles; const useLoc = rad || morning || !!bundles; const kmM = Math.max(0.5, Number(st.km) || 0) * 1000;
+const rad = RAD() && !morning && !bundles; const useLoc = rad || morning || (!!bundles && !follow); const kmM = Math.max(0.5, Number(st.km) || 0) * 1000;
 if (rad) {
 prog('中心の住所を調べています…');
 let g = await geocode(st.center);
@@ -505,7 +546,7 @@ for (const r of recs) { const me = 'id:' + r.id; ufAdd(me); const nm = rowName(r
 const byPh = new Map(); for (const r of recs) { const k = ufFind('id:' + r.id); if (!byPh.has(k)) byPh.set(k, []); byPh.get(k).push(r); }
 const reasons = {}; const add = k => reasons[k] = (reasons[k] || 0) + 1;
 if (bundles) { for (const bd of bundles) { bd.people = []; bd.ex = {}; } memoApply(bundles); }
-const exB = (loc, js, why) => { if (!bundles || !loc) return; let best = null, bdist = Infinity, any = null, adist = Infinity; for (const bd of bundles) { const d = hav(bd.center, loc); if (d > bd.radM) continue; if (d < adist) { adist = d; any = bd; } if (js.includes(bd.job) && d < bdist) { bdist = d; best = bd; } } const t = best || any; if (t) t.ex[why] = (t.ex[why] || 0) + 1; };
+const exB = (loc, js, why) => { if (!bundles) return; if (follow) { const t = bundles[0]; t.ex[why] = (t.ex[why] || 0) + 1; return; } if (!loc) return; let best = null, bdist = Infinity, any = null, adist = Infinity; for (const bd of bundles) { const d = hav(bd.center, loc); if (d > bd.radM) continue; if (d < adist) { adist = d; any = bd; } if (js.includes(bd.job) && d < bdist) { bdist = d; best = bd; } } const t = best || any; if (t) t.ex[why] = (t.ex[why] || 0) + 1; };
 let noLoc = 0;
 if (useLoc) {
 const need = new Set(); for (const list of byPh.values()) { if (list.some(x => x.gp)) continue; const k = muniKey(list.map(x => x.addr).find(a => muniKey(a)) || ''); if (k && geoCache[k] === undefined) need.add(k); }
@@ -555,7 +596,7 @@ else if (!tst && list.filter(x => x.ist !== '応募除外').every(x => x.ist ===
 else seg = 6;
 let why = null;
 if (list.some(x => hkNg.has(x.ph))) why = '配信停止（反響管理）';
-else if (list.some(x => hkEntry.has(x.ph))) why = 'エントリー済み（反響管理・' + (Number(st.entryDays) || 0) + '日以内）';
+else if (!follow && list.some(x => hkEntry.has(x.ph))) why = 'エントリー済み（反響管理・' + (Number(st.entryDays) || 0) + '日以内）';
 else if (!r.ph) why = '電話番号なし';
 else if (list.some(x => exP.has(x.ph)) || list.some(x => exN.has(rowName(x.name)) || (kanaN(x.kana) && exN.has(kanaN(x.kana))))) why = 'NGリスト';
 else if (s.retired || s.ended || (s.stags || []).includes('退職済み') || list.some(x => x.tags.includes('退職済み'))) why = '稼働終了（契約終了・退職済み）';
@@ -567,7 +608,7 @@ else if (!isNaN(actT) && actT >= attFrom) why = 'アテンドから' + (Number(s
 else if (tagNG && list.some(x => x.tags.includes(tagNG))) why = 'タグ「' + tagNG + '」';
 else if (NG.test(allMemo)) why = 'メモ・タグのNG';
 const gapMs = Math.max(0, Number(st.gapDays) || 0) * 86400000; const lastT = Date.parse(lastAny || ''); const digT = Math.max(0, ...list.map(x => lastDig.get(x.ph) || 0));
-if (!why && gapMs && ((!isNaN(lastT) && Date.now() - lastT < gapMs) || (digT && Date.now() - digT < gapMs))) why = (Number(st.gapDays) || 0) + '日以内に連絡・送信済み';
+if (!why && !follow && gapMs && ((!isNaN(lastT) && Date.now() - lastT < gapMs) || (digT && Date.now() - digT < gapMs))) why = (Number(st.gapDays) || 0) + '日以内に連絡・送信済み';
 if (!why && rad && st.jobOnly && (st.job === '介護' || st.job === '看護') && list.some(x => x.job === '介護' || x.job === '看護') && !list.some(x => x.job === st.job)) why = '応募職種がちがう（' + st.job + 'の案件のため）';
 if (why) { add(why); if (bundles) exB(r.loc, [...new Set(list.map(x => x.job).filter(x => x === '介護' || x === '看護'))], why); continue; }
 const days = isNaN(atT) ? 365 : Math.max(0, (sendDay - atT) / 86400000);
@@ -590,7 +631,8 @@ const seenN = new Set(); cand.sort((a, b) => b.score - a.score || b.at.localeCom
 if (bundles) {
 for (const bd of bundles) bd.people = [];
 const rest = [];
-for (const c of cand) { const js = c.jobs || []; let best = null, bdist = Infinity, nearAny = false; for (const bd of bundles) { const d = hav(bd.center, c.loc); if (d > bd.radM) continue; nearAny = true; if (!js.includes(bd.job)) continue; if (d < bdist) { bdist = d; best = bd; } } if (!nearAny) continue; if (!best) { const w = js.length ? '応募職種が案件とちがう（' + js.join('・') + '）' : '応募職種が不明（案件から送るときは外す）'; add(w); exB(c.loc, js, w); continue; } c.dist = bdist; c.bundle = best; best.people.push(c); rest.push(c); }
+if (follow) { for (const c of cand) { c.dist = 0; c.bundle = bundles[0]; bundles[0].people.push(c); rest.push(c); } const b0 = bundles[0]; window.__fsdigFreshNote = `1人あてのフォロー：${follow.name ? follow.name + ' さん' : follow.ph}に、選んだ案件${b0.cases.length}件のフォームを送ります。1人あてのため「エントリー済み」「${Number(st.gapDays) || 0}日以内に連絡済み」では外していません（配信停止・NGリスト・稼働中・内定者などは外します）。${!b0.people.length && !Object.keys(b0.ex).length ? ' この電話番号の人が応募者の一覧に見つかりませんでした。' : ''}`; }
+else for (const c of cand) { const js = c.jobs || []; let best = null, bdist = Infinity, nearAny = false; for (const bd of bundles) { const d = hav(bd.center, c.loc); if (d > bd.radM) continue; nearAny = true; if (!js.includes(bd.job)) continue; if (d < bdist) { bdist = d; best = bd; } } if (!nearAny) continue; if (!best) { const w = js.length ? '応募職種が案件とちがう（' + js.join('・') + '）' : '応募職種が不明（案件から送るときは外す）'; add(w); exB(c.loc, js, w); continue; } c.dist = bdist; c.bundle = best; best.people.push(c); rest.push(c); }
 last = { cand: rest, reasons, inArea, area: st.area, noLoc, rad: false, bundles, km: Number(st.km), mode: 'bundles' };
 window.__fsdigLast = last; showSetup(false); setStep(3); renderBundles();
 } else if (morning) { await morningList(cand, prog); setStep(1); } else {
@@ -668,6 +710,7 @@ async function startRun(opts) {
 persist();
 if (!(opts && (opts.morning || opts.cases)) && RAD() && !(st.center || '').trim()) { out.innerHTML = '<div class="warn">中心の住所を入れるか、「案件から選ぶ」で案件を選んでください（例：京都府宇治市）</div>'; return; }
 const pend = load(PENDKEY, []); const hk = fsHankyo(pend.length ? pend : undefined);
+if (!opts) opts = await takeFollow();
 await run($('[data-a=run]'), hk, pend.length, false, opts);
 }
 async function morningList(cand, prog) {
@@ -787,7 +830,7 @@ const textDefault = bd => (st.textTpl || '').split('{場所}').join(bd.label).sp
 function bundleText(bd) {
 if (TEXTMODE()) { const body = (bd.customText != null ? bd.customText : textDefault(bd)).trim(); const stop = (st.textStop || '').trim(); return { text: '【ファーストスタッフィング】' + body + (stop ? '\n' + stop : ''), dropped: false }; }
 const names = bd.cases.map(c => (c.n || '').replace(/\s+/g, '')); const n = bd.cases.length; const url = bundleLink(bd);
-const mk = withNames => { const fac = withNames ? '（' + names.slice(0, 2).join('・') + (n > 2 ? 'ほか' : '') + '）' : ''; const body = (st.bundleText || '').trim().split('{場所}').join(bd.label).split('{職種}').join(bd.job).split('{件数}').join(String(n)).split('{施設}').join(fac).split('{勤務}').join(shiftLabel(bd.cases.map(caseShifts))); const stop = apiOn() ? (st.bundleStop || '').trim() : (st.stopText || '').trim(); return '【ファーストスタッフィング】' + body + '\n詳しくは↓\n' + url + (stop ? '\n' + stop : ''); };
+const mk = withNames => { const fac = withNames ? '（' + names.slice(0, 2).join('・') + (n > 2 ? 'ほか' : '') + '）' : ''; const body = (bd.follow ? (bd.called ? '先ほどお電話しました。' : '') + '{場所}で{職種}の案件をご案内します。' : (st.bundleText || '').trim()).split('{場所}').join(bd.label).split('{職種}').join(bd.jobText || bd.job).split('{件数}').join(String(n)).split('{施設}').join(fac).split('{勤務}').join(shiftLabel(bd.cases.map(caseShifts))); const stop = apiOn() ? (st.bundleStop || '').trim() : (st.stopText || '').trim(); return '【ファーストスタッフィング】' + body + '\n詳しくは↓\n' + url + (stop ? '\n' + stop : ''); };
 let text = mk(!!st.namesInText), dropped = false; if (text.length > 140 && st.namesInText) { text = mk(false); dropped = true; }
 return { text, dropped };
 }

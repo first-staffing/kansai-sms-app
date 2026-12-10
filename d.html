@@ -6,169 +6,266 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="format-detection" content="telephone=no">
 <title>お近くの求人｜ファーストスタッフィング</title>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
 <!--
-  掘り起こしSMS「案件束ページ」v8.1 (2026-12-10)
-  SMS のリンク …/kansai-sms-app/d?b=<束トークン> で開く。
-  中身（施設名つきの求人 2〜5件と送り主）は キカリ側サーバー (掘り起こし窓口) から取り、応募も同じ窓口へ送る。
-  配置: GitHub Pages リポジトリ first-staffing/kansai-sms-app のルートに f.html と並べて置く。
-  設定: 下の DIG_API を「掘り起こし窓口URL」（…/exec）にする（1回だけ）。
+  掘り起こしSMS「案件ページ」v8.5 (2026-12-11)
+  SMS のリンク …/kansai-sms-app/d?b=<束トークン> で開く。名前を入れないエリア一斉SMS用（1束に1ページ）。
+  案件は施設名入り。時給・勤務は SMS 配信と同じ決まり文句（サーバーが付ける）。
+  入力項目は配信アプリの回答フォーム（f.html）と同じ形＋お名前・電話番号。
+  応募は案件ページサーバーへ送り、通知（t-sugimoto から担当者へ）と反響管理に入る。
 -->
 <script>
 var DIG_API = "https://script.google.com/macros/s/AKfycbw-2ffEzSHzCjYjZNjkVRYRLV9_bLP3_R0zw2dn2rioa7Vbo1JuH4sTSVa4XZrRe8bj-g/exec";
-var OPTOUT_URL = "https://forms.gle/6g1nGdNcd5bzgp986";
-var D = { b: "", data: null, sent: false };
+var D = { b: "", sent: false };
 try { D.b = (new URLSearchParams(location.search).get("b") || "").trim(); } catch (e) {}
 D.get = function () {
   return fetch(DIG_API + "?action=digBundle&b=" + encodeURIComponent(D.b), { method: "GET", credentials: "omit", cache: "no-store" }).then(function (r) { return r.json(); });
 };
-D.key = "digb:" + D.b;
+D.key = "digb5:" + D.b;
 D.cached = function () { try { var s = sessionStorage.getItem(D.key) || localStorage.getItem(D.key); if (!s) return null; var o = JSON.parse(s); if (Date.now() - o.at > 7 * 86400000) return null; return o.j; } catch (e) { return null; } };
 D.keep = function (j) { try { var s = JSON.stringify({ at: Date.now(), j: j }); sessionStorage.setItem(D.key, s); localStorage.setItem(D.key, s); } catch (e) {} };
 /* 画面の準備より先に取りに行く（開く速さが反応率を分けるため） */
 D.p = D.b ? D.get().catch(function () { return null; }) : Promise.resolve(null);
 </script>
 <style>
-:root{--ink:#1c2733;--mut:#5a6a78;--line:#dfe5ea;--bg:#f4f6f8;--card:#fff;--pri:#0b66c3;--pri2:#e8f1fb;--ok:#1d7a46;--warn:#b42318}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif}
-.wrap{max-width:560px;margin:0 auto;padding:14px 14px 48px}
-.top{display:flex;align-items:center;gap:10px;margin:4px 0 12px}
-.logo{width:36px;height:36px;border-radius:10px;background:var(--pri);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
-.top b{font-size:15px}.top .mut{font-size:12px}
-h1{font-size:21px;line-height:1.3;margin:6px 0 4px}
-.lead{margin:0 0 14px;color:var(--mut);font-size:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 10px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
-.case{display:grid;grid-template-columns:1fr auto;gap:6px 10px}
-.case .nm{font-weight:700;font-size:17px;line-height:1.35}
-.case .sub{color:var(--mut);font-size:13px}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px;grid-column:1/-1}
-.tag{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--pri2);color:#0b4a8c}
-.tag.job{background:#fff4e0;color:#8a4b00}
-.kv{grid-column:1/-1;display:grid;grid-template-columns:5.5em 1fr;gap:2px 8px;font-size:14px;margin-top:4px}
-.kv dt{color:var(--mut)}.kv dd{margin:0}
-.pick{grid-column:1/-1;margin-top:8px}
-.pick label{display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;cursor:pointer;font-weight:600}
-.pick input{width:22px;height:22px;margin:0;accent-color:var(--pri)}
-.pick input:checked + span{color:var(--pri)}
-.pick label:has(input:checked){border-color:var(--pri);background:var(--pri2)}
-.desc{grid-column:1/-1;font-size:13px;color:var(--mut);margin-top:4px;white-space:pre-wrap}
-details.more summary{cursor:pointer;color:var(--pri);font-size:13px;list-style:none}
-details.more summary::-webkit-details-marker{display:none}
-h2{font-size:17px;margin:18px 0 8px}
-.f label.l{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
-.f input[type=text],.f input[type=tel],.f textarea{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
-.f textarea{height:84px;resize:vertical}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chips label{padding:9px 12px;border:1.5px solid var(--line);border-radius:999px;font-size:14px;cursor:pointer;background:#fff}
-.chips input{position:absolute;opacity:0;width:0;height:0}
-.chips label:has(input:checked){border-color:var(--pri);background:var(--pri2);color:#0b4a8c;font-weight:600}
-.btn{display:block;width:100%;font:inherit;font-size:17px;font-weight:700;padding:15px;border:0;border-radius:12px;background:var(--pri);color:#fff;margin-top:14px;cursor:pointer}
-.btn:disabled{opacity:.55}
-.note{font-size:12px;color:var(--mut);margin:10px 0 0}
-.err{color:var(--warn);font-size:14px;margin:8px 0 0;min-height:1.2em}
-.done{text-align:center;padding:28px 10px}
-.done .ok{width:56px;height:56px;border-radius:50%;background:#e6f4ea;color:var(--ok);display:grid;place-items:center;margin:0 auto 12px;font-size:28px}
-.foot{margin-top:26px;font-size:12px;color:var(--mut);text-align:center;line-height:1.8}
-.foot a{color:var(--mut)}
-.skel{height:14px;border-radius:7px;background:linear-gradient(90deg,#e9edf1,#f6f8fa,#e9edf1);background-size:200% 100%;animation:sk 1.2s infinite;margin:8px 0}
-@keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
-@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+:root{--main:#1e3a8a;--soft:#eef2fb;--ink:#17202b;--sub:#5b6676;--line:#d9dfe8;--bg:#f3f5f9;--ok:#0a7d4f;--warn:#b45309}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 -apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif}
+main{max-width:560px;margin:0 auto;padding:14px 12px 120px}
+.card{background:#fff;border-radius:16px;padding:18px 16px;margin:0 0 12px;border:1px solid var(--line)}
+h1{font-size:21px;line-height:1.4;margin:0 0 6px;font-weight:800}
+h2{font-size:17px;margin:0 0 4px;font-weight:800}
+.lead{margin:0;color:var(--sub);font-size:14.5px}
+.sub{margin:0 0 10px;color:var(--sub);font-size:13.5px}
+.from{margin:10px 0 0;font-size:12.5px;color:var(--sub)}
+.case{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;font:inherit;color:inherit;background:#fff;border:2px solid var(--line);border-radius:14px;padding:13px 12px;margin:0 0 9px;cursor:pointer;min-height:64px}
+.case[aria-pressed=true]{border-color:var(--main);background:var(--soft)}
+.tick{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:transparent;font-weight:800;font-size:15px;margin-top:2px}
+.case[aria-pressed=true] .tick{background:var(--main);border-color:var(--main);color:#fff}
+.case b{display:block;font-size:16px;line-height:1.45}
+.case small{display:block;color:var(--sub);font-size:13px;line-height:1.55;margin-top:2px}
+.case .pay{color:var(--ink);font-weight:700;font-size:14px}
+.ghost{font:inherit;font-size:14.5px;font-weight:700;color:var(--main);background:#fff;border:1.5px solid var(--main);border-radius:999px;min-height:44px;padding:8px 18px;cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+label.t{display:block;font-size:14px;font-weight:700;margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{font:inherit;font-size:14.5px;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:999px;min-height:44px;padding:8px 14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
+.chip.big{min-height:50px;font-weight:700;border-color:var(--main);color:var(--main)}
+.chip.big[aria-pressed=true]{color:#fff}
+.note{font-size:12.5px;color:var(--warn);margin:6px 0 0;min-height:1em}
+input.in{width:100%;font:inherit;font-size:16px;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;color:var(--ink)}
+textarea{width:100%;font:inherit;font-size:16px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:84px;background:#fff;color:var(--ink)}
+.flow{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:13.5px;color:#28364d}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.barIn{max-width:560px;margin:0 auto}
+.prog{font-size:12.5px;color:var(--sub);margin:0 0 6px;text-align:center}
+.send{width:100%;font:inherit;font-size:17px;font-weight:800;color:#fff;background:var(--main);border:0;border-radius:14px;min-height:54px;cursor:pointer}
+.send:disabled{opacity:.6}
+.err{color:#b42318;font-size:14px;margin:0 0 6px;text-align:center}
+.foot{margin:18px 0 0;text-align:center;font-size:12px;color:var(--sub);line-height:1.8}
+.foot a{color:var(--sub)}
+.done h1{color:var(--ok)}
+dl{margin:12px 0 0;font-size:14.5px}dt{color:var(--sub);font-size:12.5px;margin-top:8px}dd{margin:0;font-weight:700}
+.skel{height:64px;border-radius:14px;background:linear-gradient(90deg,#e9edf3,#f5f7fa,#e9edf3);background-size:200% 100%;animation:sk 1.2s linear infinite;margin:0 0 9px}
+@keyframes sk{to{background-position:-200% 0}}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #93b4ff;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.skel{animation:none}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="top"><div class="logo">FS</div><div><b>ファーストスタッフィング</b><div class="mut" id="sender">介護・看護の派遣求人</div></div></div>
-  <div id="app">
-    <h1>お近くの求人をご案内します</h1>
-    <p class="lead">読み込んでいます…</p>
-    <div class="card"><div class="skel" style="width:60%"></div><div class="skel"></div><div class="skel" style="width:80%"></div></div>
-    <div class="card"><div class="skel" style="width:50%"></div><div class="skel"></div><div class="skel" style="width:70%"></div></div>
-  </div>
-  <div class="foot">
-    このご案内のSMSには返信できません。ご連絡はこのページからお願いします。<br>
-    今後のご案内が不要な方は <a href="https://forms.gle/6g1nGdNcd5bzgp986" target="_blank" rel="noopener">配信停止はこちら</a><br>
-    株式会社ファーストスタッフィング
-  </div>
-</div>
+<main id="app">
+  <div class="card"><h1>お近くのお仕事のご案内</h1><p class="lead">読み込んでいます…</p></div>
+  <div class="card"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+</main>
 <script>
 (function () {
-  var $ = function (s, r) { return (r || document).querySelector(s); };
-  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
-  var app = $('#app');
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var WD = "日月火水木金土";
+  var BAND = { morning: "午前（9〜12時）", daytime: "昼（12〜15時）", evening: "夕方（15〜18時）", night: "夜（18〜21時）" };
+  var BANDS = ["morning", "daytime", "evening", "night"];
+  var TIMING = { immediate: "すぐにでも", this_month: "今月中", next_month: "来月", consult: "相談したい" };
+  var S = { cases: [], tour: [], tourUndecided: false, callDates: [], callBands: [], anytime: false, days: "", timing: "", free: "", name: "", phone: "" };
+  var ctx = null, sending = false;
+  var FOOT = '<p class="foot">このご案内のSMSには返信できません。ご連絡はこのページからお願いします。<br>今後のご案内が不要な方は <a href="https://forms.gle/6g1nGdNcd5bzgp986" target="_blank" rel="noopener">配信停止はこちら</a><br>株式会社ファーストスタッフィング</p>';
+
+  /* 職種の表記（kaigo/kango などのコードも漢字に） */
+  function jobJa(v) { var s = String(v || ""), l = s.toLowerCase(); if (l === "kaigo") return "介護"; if (l === "kango") return "看護"; return /看護|准看|保健師|ナース/.test(s) ? "看護" : /介護|ヘルパー|ケア|支援員/.test(s) ? "介護" : s; }
+  /* 時給・勤務は SMS 配信と同じ決まり文句（サーバーが付けていなければここで付ける） */
+  function stdPay(c) {
+    if (c.pay) return { pay: c.pay, shift: c.shift || "" };
+    var jk = jobJa(c.jk || c.job), day = /デイ|通所/.test(String(c.svc || ""));
+    if (jk === "看護") return { pay: "時給2,200〜2,400円", shift: day ? "日勤のみ（夜勤なし）" : "日勤のみ（一部、夜勤の相談可）" };
+    if (jk === "介護") return { pay: "時給1,400〜1,700円", shift: day ? "日勤のみ（夜勤なし）" : "早番・日勤・遅番・夜勤（固定の相談可）" };
+    return { pay: "", shift: "" };
+  }
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function dayList(from, n) {
+    var out = [], b = new Date();
+    for (var i = from; i < from + n; i++) {
+      var d = new Date(b.getFullYear(), b.getMonth(), b.getDate() + i);
+      out.push([ymd(d), (i === 0 ? "今日 " : i === 1 ? "明日 " : "") + (d.getMonth() + 1) + "/" + d.getDate() + "（" + WD[d.getDay()] + "）"]);
+    }
+    return out;
+  }
+  function dateLabel(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); if (!m) return s; var d = new Date(+m[1], +m[2] - 1, +m[3]); return (+m[2]) + "/" + (+m[3]) + "（" + WD[d.getDay()] + "）"; }
+  function callText() {
+    var o = [];
+    var d = S.callDates.slice().sort().map(dateLabel);
+    var b = BANDS.filter(function (x) { return S.callBands.indexOf(x) >= 0; }).map(function (x) { return BAND[x]; });
+    if (d.length) o.push(d.join("・"));
+    if (b.length) o.push(b.join("・"));
+    if (S.anytime) o.push("いつでも可");
+    return o.join(" ");
+  }
+  function chip(group, val, label, cls) { return '<button type="button" class="chip' + (cls ? " " + cls : "") + '" data-g="' + group + '" data-v="' + esc(val) + '" aria-pressed="false">' + esc(label) + "</button>"; }
   function fail(msg) {
-    app.innerHTML = '<h1>求人情報を表示できませんでした</h1><p class="lead">' + esc(msg) + '</p><div class="card">お手数ですが、SMSのリンクをもう一度開くか、しばらくしてからお試しください。</div>';
+    $("app").innerHTML = '<div class="card"><h1>求人情報を表示できませんでした</h1><p class="lead">' + esc(msg) + "<br>お手数ですが、SMSのリンクをもう一度開くか、しばらくしてからお試しください。</p></div>" + FOOT;
   }
+
+  function caseHtml(c) {
+    var p = stdPay(c);
+    var meta = [[c.pref, c.city].filter(Boolean).join(""), c.svc, jobJa(c.jk || c.job)].filter(Boolean).join("／");
+    return '<button type="button" class="case" data-cid="' + esc(c.id) + '" aria-pressed="false">'
+      + '<span class="tick">✓</span><span><b>' + esc(c.n || "お仕事") + "</b>"
+      + (meta ? "<small>" + esc(meta) + "</small>" : "")
+      + (c.st ? "<small>最寄り：" + esc(/駅$/.test(c.st) ? c.st : c.st + "駅") + "</small>" : "")
+      + (p.pay ? '<small class="pay">' + esc(p.pay) + "</small>" : "")
+      + (p.shift ? "<small>" + esc(p.shift) + "</small>" : "")
+      + "</span></button>";
+  }
+
   function render(j) {
+    ctx = j;
     var cases = (j && j.cases) || [];
-    if (!cases.length) { fail('この求人情報は見つかりませんでした。'); return; }
-    var JOBJA = {kaigo:'介護',kango:'看護',kaigo_kango:'介護・看護'};
-    function jobJa(v){ v = String(v||''); return JOBJA[v.toLowerCase()] || v; }
-    var job = jobJa(j.job || cases[0].jk || cases[0].job || '');
-    var kinds = {}; cases.forEach(function (c) { var k = jobJa(c.jk || c.job); if (k) kinds[k] = 1; });
-    if (Object.keys(kinds).length > 1) job = Object.keys(kinds).join('・');
+    if (!cases.length) { fail("この求人情報は見つかりませんでした。"); return; }
+    var kinds = []; cases.forEach(function (c) { var k = jobJa(c.jk || c.job); if (k && kinds.indexOf(k) < 0) kinds.push(k); });
     var cities = []; cases.forEach(function (c) { if (c.city && cities.indexOf(c.city) < 0) cities.push(c.city); });
-    document.title = (cities[0] ? cities.slice(0, 2).join('・') + 'の' : '') + job + '求人 ' + cases.length + '件｜ファーストスタッフィング';
-    if (j.sender_name) $('#sender').textContent = '担当：' + j.sender_name + '（介護・看護の派遣）';
-    var html = '<h1>' + esc(cities.slice(0, 2).join('・') + (cities.length > 2 ? 'ほか' : '')) + 'で' + esc(job) + 'の求人が' + cases.length + '件あります</h1>'
-      + '<p class="lead">以前ご応募いただいた方へ、お住まいの近くで新しく出た求人をお知らせしています。気になる求人にチェックを入れて、下のフォームから送ってください。担当からお電話で詳しくご案内します。</p>';
-    html += '<form id="f" class="f" novalidate>';
-    cases.forEach(function (c, i) {
-      html += '<div class="card case">'
-        + '<div><div class="nm">' + esc(c.n) + '</div><div class="sub">' + esc([c.pref ? c.pref + c.city : c.city, c.st ? c.st + '駅' : ''].filter(Boolean).join('　')) + '</div></div>'
-        + '<div class="tags"><span class="tag job">' + esc(jobJa(c.job || c.jk) || job) + '</span>' + (c.svc ? '<span class="tag">' + esc(c.svc) + '</span>' : '') + (c.emp ? '<span class="tag">' + esc(c.emp) + '</span>' : '') + '</div>'
-        + '<dl class="kv">' + (c.salary ? '<dt>給与</dt><dd>' + esc(c.salary) + '</dd>' : '') + (c.hours ? '<dt>勤務時間</dt><dd>' + esc(c.hours) + '</dd>' : '') + (c.t ? '<dt>仕事内容</dt><dd>' + esc(c.t) + '</dd>' : '') + '</dl>'
-        + (c.desc ? '<details class="more desc"><summary>もっと見る</summary>' + esc(c.desc) + '</details>' : '')
-        + '<div class="pick"><label><input type="checkbox" name="c" value="' + esc(c.id) + '"' + (cases.length === 1 ? ' checked' : '') + '><span>この求人が気になる</span></label></div>'
-        + '</div>';
+    var place = cities.slice(0, 2).join("・") + (cities.length > 2 ? "ほか" : "");
+    var job = kinds.join("・");
+    document.title = (place ? place + "で" : "") + job + "の案件が出ました｜ファーストスタッフィング";
+    if (cases.length === 1 && !S.cases.length) S.cases = [String(cases[0].id)];
+    var h = '<div class="card"><h1>' + esc(place ? place + "で" : "お近くで") + esc(job) + "の案件が出ました！</h1>"
+      + '<p class="lead">以前ご応募いただいた方へ、お近くの新しいお仕事をお知らせしています（' + cases.length + "件）。気になるお仕事をタップで選んでください。約30秒で終わります。</p></div>";
+    h += '<div class="card"><h2>1. 気になるお仕事</h2><p class="sub">いくつ選んでも大丈夫です。選んでも応募にはなりません。</p><div id="cases">'
+      + cases.map(caseHtml).join("") + "</div>"
+      + (cases.length > 1 ? '<div class="row"><button type="button" class="ghost" id="all">全部気になる</button></div>' : "") + "</div>";
+    h += '<div class="card"><h2>2. お名前・電話番号</h2>'
+      + '<label class="t" for="nm">お名前</label><input class="in" type="text" id="nm" autocomplete="name" placeholder="例：山田 花子">'
+      + '<label class="t" for="ph">電話番号（SMSが届いた番号）</label><input class="in" type="tel" id="ph" autocomplete="tel" inputmode="numeric" placeholder="例：09012345678"></div>';
+    h += '<div class="card"><h2>3. お電話できる日時</h2><p class="sub">担当からお電話して、条件をご相談します。</p>'
+      + '<div class="chips">' + chip("anytime", "1", "いつでも大丈夫", "big") + "</div>"
+      + '<label class="t">日にち（5日まで）</label><div class="chips">' + dayList(0, 10).map(function (x) { return chip("callDates", x[0], x[1]); }).join("") + "</div>"
+      + '<p class="note" id="nCall"></p>'
+      + '<label class="t">時間帯</label><div class="chips">' + BANDS.map(function (b) { return chip("callBands", b, BAND[b]); }).join("") + "</div></div>";
+    h += '<div class="card"><h2>4. ご希望（分かる所だけ）</h2>'
+      + '<label class="t">見学したい日（あれば・3日まで）</label><div class="chips">' + dayList(1, 14).map(function (x) { return chip("tour", x[0], x[1]); }).join("") + chip("tourUndecided", "1", "未定・相談したい") + "</div>"
+      + '<p class="note" id="nTour"></p>'
+      + '<label class="t">週の希望日数</label><div class="chips">' + ["週1日", "週2日", "週3日", "週4日", "週5日", "相談したい"].map(function (v) { return chip("days", v, v); }).join("") + "</div>"
+      + '<label class="t">働き始めたい時期</label><div class="chips">' + Object.keys(TIMING).map(function (k) { return chip("timing", k, TIMING[k]); }).join("") + "</div>"
+      + '<label class="t" for="free">ご要望など（あれば）</label><textarea id="free" placeholder="例：土日休みがいい、車通勤したい など"></textarea></div>';
+    h += '<div class="flow"><b>このあとの流れ</b><br>担当からお電話 → 条件のご相談 → 職場見学。送信しても、すぐに何かが決まるわけではありません。ご紹介・ご相談は無料です。</div>' + FOOT;
+    $("app").innerHTML = h;
+    if (!document.querySelector(".bar")) {
+      var bar = document.createElement("div"); bar.className = "bar";
+      bar.innerHTML = '<div class="barIn"><p class="err" id="err" hidden></p><p class="prog" id="prog"></p><button type="button" class="send" id="send">送信する</button></div>';
+      document.body.appendChild(bar);
+      $("send").addEventListener("click", submit);
+    }
+    $("free").value = S.free; $("nm").value = S.name; $("ph").value = S.phone;
+    $("free").addEventListener("input", function () { S.free = this.value; });
+    $("nm").addEventListener("input", function () { S.name = this.value; paint(); });
+    $("ph").addEventListener("input", function () { S.phone = this.value; paint(); });
+    $("app").onclick = onClick;
+    paint();
+  }
+
+  function paint() {
+    document.querySelectorAll(".case").forEach(function (b) { b.setAttribute("aria-pressed", S.cases.indexOf(b.getAttribute("data-cid")) >= 0 ? "true" : "false"); });
+    document.querySelectorAll(".chip").forEach(function (b) {
+      var g = b.getAttribute("data-g"), v = b.getAttribute("data-v"), on;
+      if (g === "anytime") on = S.anytime; else if (g === "tourUndecided") on = S.tourUndecided;
+      else if (Array.isArray(S[g])) on = S[g].indexOf(v) >= 0; else on = S[g] === v;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    html += '<h2>ご連絡先</h2><div class="card">'
-      + '<label class="l" for="nm">お名前</label><input type="text" id="nm" name="name" autocomplete="name" placeholder="例：山田 花子">'
-      + '<label class="l" for="ph">電話番号（SMSが届いた番号）</label><input type="tel" id="ph" name="phone" autocomplete="tel" inputmode="numeric" placeholder="例：09012345678">'
-      + '<label class="l">ご希望</label><div class="chips">'
-      + '<label><input type="radio" name="wish" value="詳しく聞きたい" checked>詳しく聞きたい</label>'
-      + '<label><input type="radio" name="wish" value="見学したい">見学したい</label>'
-      + '<label><input type="radio" name="wish" value="他の求人も見たい">他の求人も見たい</label>'
-      + '</div>'
-      + '<label class="l">電話がつながりやすい時間（複数OK）</label><div class="chips">'
-      + ['平日 午前', '平日 午後', '平日 夕方以降', '土日', 'いつでもOK'].map(function (v) { return '<label><input type="checkbox" name="ct" value="' + v + '">' + v + '</label>'; }).join('')
-      + '</div>'
-      + '<label class="l" for="memo">ひとこと（任意）</label><textarea id="memo" name="memo" placeholder="例：夜勤なしで週3日くらい希望です"></textarea>'
-      + '<button class="btn" type="submit" id="send">この内容で相談する</button>'
-      + '<div class="err" id="err"></div>'
-      + '<p class="note">送信後、担当（' + esc(j.sender_name || 'ファーストスタッフィング') + '）から平日9:00〜18:00にお電話します。求人のご紹介・ご相談は無料です。</p>'
-      + '</div></form>';
-    app.innerHTML = html;
-    $('#f').addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      if (D.sent) return;
-      var err = $('#err'); err.textContent = '';
-      var name = $('#nm').value.trim(); var phone = $('#ph').value.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/\D/g, '');
-      if (!name) { err.textContent = 'お名前を入れてください'; $('#nm').focus(); return; }
-      if (!/^0\d{9,10}$/.test(phone)) { err.textContent = '電話番号を数字だけで入れてください（例 09012345678）'; $('#ph').focus(); return; }
-      var ids = [].map.call(document.querySelectorAll('input[name=c]:checked'), function (x) { return x.value; });
-      var wish = ($('input[name=wish]:checked') || {}).value || '';
-      var ct = [].map.call(document.querySelectorAll('input[name=ct]:checked'), function (x) { return x.value; }).join('、');
-      var memo = $('#memo').value.trim();
-      var btn = $('#send'); btn.disabled = true; btn.textContent = '送信しています…';
-      var body = JSON.stringify({ action: 'digEntry', b: D.b, name: name, phone: phone, case_ids: ids, wish: wish, contact_time: ct, memo: memo });
-      var post = function () { return fetch(DIG_API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body }).then(function (r) { return r.json(); }); };
-      post().catch(post).then(function (r) {
-        if (!r || !r.ok || !(r.data && r.data.ok)) throw new Error((r && r.error) || '送信できませんでした');
-        D.sent = true;
-        app.innerHTML = '<div class="card done"><div class="ok">✓</div><h1 style="font-size:19px">ありがとうございます。受け付けました</h1><p class="lead" style="margin:6px 0 0">担当からお電話でご連絡します。' + (ct ? 'ご希望の時間帯：' + esc(ct) : '平日9:00〜18:00の間にお電話します') + '。<br>知らない番号からの着信があればお出になってください。</p></div>'
-          + '<p class="note" style="text-align:center">他の求人も見たい方は <a href="https://fs-kansai-line.pages.dev/?src=dbundle">こちら（求人一覧）</a></p>';
-        window.scrollTo(0, 0);
-      }).catch(function (e) {
-        btn.disabled = false; btn.textContent = 'この内容で相談する';
-        err.textContent = (e && e.message ? e.message : '送信できませんでした') + '。電波の良いところでもう一度お試しください。';
-      });
+    var need = [];
+    if (!S.cases.length) need.push("気になるお仕事");
+    if (!String(S.name).trim() || !String(S.phone).trim()) need.push("お名前・電話番号");
+    if (!(S.anytime || S.callDates.length || S.callBands.length)) need.push("お電話できる日時");
+    var p = $("prog"); if (p) p.textContent = need.length ? "あと「" + need.join("」「") + "」を入れてください" : "あとは送信するだけです";
+  }
+  function toggle(arr, v, max, noteId, msg) {
+    var i = arr.indexOf(v);
+    if (i >= 0) { arr.splice(i, 1); if (noteId) $(noteId).textContent = ""; return; }
+    if (arr.length >= max) { if (noteId) $(noteId).textContent = msg; return; }
+    arr.push(v); arr.sort(); if (noteId) $(noteId).textContent = "";
+  }
+  function onClick(e) {
+    var t = e.target.closest ? e.target.closest("button") : null; if (!t) return;
+    if (t.classList.contains("case")) toggle(S.cases, t.getAttribute("data-cid"), 20);
+    else if (t.id === "all") S.cases = ctx.cases.map(function (c) { return String(c.id); });
+    else if (t.classList.contains("chip")) {
+      var g = t.getAttribute("data-g"), v = t.getAttribute("data-v");
+      if (g === "anytime") S.anytime = !S.anytime;
+      else if (g === "tourUndecided") { S.tourUndecided = !S.tourUndecided; if (S.tourUndecided) S.tour = []; }
+      else if (g === "tour") { toggle(S.tour, v, 3, "nTour", "見学したい日は3日まで選べます。"); if (S.tour.length) S.tourUndecided = false; }
+      else if (g === "callDates") toggle(S.callDates, v, 5, "nCall", "日にちは5日まで選べます。");
+      else if (g === "callBands") toggle(S.callBands, v, 4);
+      else S[g] = (S[g] === v ? "" : v);
+    } else return;
+    var er = $("err"); if (er) er.hidden = true;
+    paint();
+  }
+  function showErr(msg, focusId) {
+    var e = $("err"); e.textContent = msg; e.hidden = false;
+    if (focusId) { try { $(focusId).scrollIntoView({ behavior: "smooth", block: "center" }); $(focusId).focus && $(focusId).focus(); } catch (x) {} }
+  }
+  function submit() {
+    if (sending || D.sent) return;
+    var name = String(S.name || "").trim();
+    var phone = String(S.phone || "").replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/\D/g, "");
+    if (!S.cases.length) return showErr("気になるお仕事を1つ選んでください。", "cases");
+    if (!name) return showErr("お名前を入れてください。", "nm");
+    if (!/^0\d{9,10}$/.test(phone)) return showErr("電話番号を数字だけで入れてください（例 09012345678）。", "ph");
+    var tour = S.tour.slice().sort().map(dateLabel).join("・") || (S.tourUndecided ? "未定・相談したい" : "");
+    var body = JSON.stringify({
+      action: "digEntry", b: D.b, name: name, phone: phone, case_ids: S.cases.slice(),
+      wish: tour ? "見学希望" : "詳細希望", contact_time: callText(), tour: tour,
+      days: S.days, timing: S.timing, memo: String(S.free || "").trim()
+    });
+    sending = true; var btn = $("send"); btn.disabled = true; btn.textContent = "送信しています…"; $("err").hidden = true;
+    var post = function () { return fetch(DIG_API, { method: "POST", credentials: "omit", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: body }).then(function (r) { return r.json(); }); };
+    post().catch(function () { return new Promise(function (r) { setTimeout(r, 1500); }).then(post); }).then(function (r) {
+      if (!r || !r.ok || !(r.data && r.data.ok)) throw new Error((r && r.error) || "送信できませんでした");
+      D.sent = true; sending = false;
+      var names = ctx.cases.filter(function (c) { return S.cases.indexOf(String(c.id)) >= 0; }).map(function (c) { return c.n; });
+      var rows = [["気になるお仕事", names.join("、")]];
+      if (callText()) rows.push(["お電話できる日時", callText()]);
+      if (tour) rows.push(["見学したい日", tour]);
+      if (S.days) rows.push(["週の希望日数", S.days]);
+      if (S.timing) rows.push(["働き始めたい時期", TIMING[S.timing]]);
+      var bar = document.querySelector(".bar"); if (bar) bar.remove();
+      $("app").innerHTML = '<div class="card done"><h1>送信しました</h1><p class="lead">ありがとうございます。' + (callText() ? "ご希望の日時に合わせて、" : "近日中に、") + "担当からお電話いたします。</p>"
+        + "<dl>" + rows.map(function (x) { return "<dt>" + esc(x[0]) + "</dt><dd>" + esc(x[1]) + "</dd>"; }).join("") + "</dl></div>"
+        + '<div class="flow"><b>このあとの流れ</b><br>担当からお電話 → 条件のご相談 → 職場見学。知らない番号からの着信があれば、担当からのお電話です。</div>' + FOOT;
+      try { window.scrollTo(0, 0); } catch (e) {}
+    }).catch(function (e) {
+      sending = false; btn.disabled = false; btn.textContent = "もう一度送信する";
+      showErr((e && e.message ? e.message : "送信できませんでした") + "。電波のよい所で、もう一度お試しください。");
     });
   }
-  if (!D.b) { fail('リンクが正しくありません。'); return; }
+
+  if (!D.b) { fail("リンクが正しくありません。"); return; }
   var c = D.cached(); if (c) render(c);
   D.p.then(function (j) {
     if (j && j.ok && j.data && j.data.ok) { D.keep(j.data); if (!c) render(j.data); }
-    else if (!c) fail((j && j.error) || '通信に失敗しました。');
+    else if (!c) fail((j && j.error) || "通信に失敗しました。");
   });
 })();
 </script>

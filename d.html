@@ -101,7 +101,11 @@ h2{font-size:17px;margin:18px 0 8px}
   function render(j) {
     var cases = (j && j.cases) || [];
     if (!cases.length) { fail('この求人情報は見つかりませんでした。'); return; }
-    var job = j.job || cases[0].jk || cases[0].job || '';
+    var JOBJA = {kaigo:'介護',kango:'看護',kaigo_kango:'介護・看護'};
+    function jobJa(v){ v = String(v||''); return JOBJA[v.toLowerCase()] || v; }
+    var job = jobJa(j.job || cases[0].jk || cases[0].job || '');
+    var kinds = {}; cases.forEach(function (c) { var k = jobJa(c.jk || c.job); if (k) kinds[k] = 1; });
+    if (Object.keys(kinds).length > 1) job = Object.keys(kinds).join('・');
     var cities = []; cases.forEach(function (c) { if (c.city && cities.indexOf(c.city) < 0) cities.push(c.city); });
     document.title = (cities[0] ? cities.slice(0, 2).join('・') + 'の' : '') + job + '求人 ' + cases.length + '件｜ファーストスタッフィング';
     if (j.sender_name) $('#sender').textContent = '担当：' + j.sender_name + '（介護・看護の派遣）';
@@ -111,7 +115,7 @@ h2{font-size:17px;margin:18px 0 8px}
     cases.forEach(function (c, i) {
       html += '<div class="card case">'
         + '<div><div class="nm">' + esc(c.n) + '</div><div class="sub">' + esc([c.pref ? c.pref + c.city : c.city, c.st ? c.st + '駅' : ''].filter(Boolean).join('　')) + '</div></div>'
-        + '<div class="tags"><span class="tag job">' + esc(c.job || job) + '</span>' + (c.svc ? '<span class="tag">' + esc(c.svc) + '</span>' : '') + (c.emp ? '<span class="tag">' + esc(c.emp) + '</span>' : '') + '</div>'
+        + '<div class="tags"><span class="tag job">' + esc(jobJa(c.job || c.jk) || job) + '</span>' + (c.svc ? '<span class="tag">' + esc(c.svc) + '</span>' : '') + (c.emp ? '<span class="tag">' + esc(c.emp) + '</span>' : '') + '</div>'
         + '<dl class="kv">' + (c.salary ? '<dt>給与</dt><dd>' + esc(c.salary) + '</dd>' : '') + (c.hours ? '<dt>勤務時間</dt><dd>' + esc(c.hours) + '</dd>' : '') + (c.t ? '<dt>仕事内容</dt><dd>' + esc(c.t) + '</dd>' : '') + '</dl>'
         + (c.desc ? '<details class="more desc"><summary>もっと見る</summary>' + esc(c.desc) + '</details>' : '')
         + '<div class="pick"><label><input type="checkbox" name="c" value="' + esc(c.id) + '"' + (cases.length === 1 ? ' checked' : '') + '><span>この求人が気になる</span></label></div>'

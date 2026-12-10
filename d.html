@@ -57,6 +57,8 @@ label.t{display:block;font-size:14px;font-weight:700;margin:14px 0 6px}
 .chip.big{min-height:50px;font-weight:700;border-color:var(--main);color:var(--main)}
 .chip.big[aria-pressed=true]{color:#fff}
 .note{font-size:12.5px;color:var(--warn);margin:6px 0 0;min-height:1em}
+.from{background:var(--soft);border-left:4px solid var(--main);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.from b{display:block;font-size:12.5px;color:var(--main);margin:0 0 2px}
 input.in{width:100%;font:inherit;font-size:16px;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;color:var(--ink)}
 textarea{width:100%;font:inherit;font-size:16px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:84px;background:#fff;color:var(--ink)}
 .flow{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:13.5px;color:#28364d}
@@ -154,7 +156,9 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
     if (cases.length === 1 && !S.cases.length) S.cases = [String(cases[0].id)];
     var h = '<div class="card"><h1>' + esc(place ? place + "で" : "お近くで") + esc(job) + "の案件が出ました！</h1>"
       + '<p class="lead">以前ご応募いただいた方へ、お近くの新しいお仕事をお知らせしています（' + cases.length + "件）。気になるお仕事をタップで選んでください。約30秒で終わります。</p></div>";
-    h += '<div class="card"><h2>1. 気になるお仕事</h2><p class="sub">いくつ選んでも大丈夫です。選んでも応募にはなりません。</p><div id="cases">'
+    h += '<div class="card"><h2>1. 気になるお仕事</h2><p class="sub">いくつ選んでも大丈夫です。選んでも応募にはなりません。</p>'
+      + (String(j.note || "").trim() ? '<div class="from"><b>担当より</b>' + esc(String(j.note).trim()) + "</div>" : "")
+      + '<div id="cases">'
       + cases.map(caseHtml).join("") + "</div>"
       + (cases.length > 1 ? '<div class="row"><button type="button" class="ghost" id="all">全部気になる</button></div>' : "") + "</div>";
     h += '<div class="card"><h2>2. お名前・電話番号</h2>'

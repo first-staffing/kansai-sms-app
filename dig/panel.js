@@ -1,5 +1,5 @@
 (async () => {
-const VER = '8.6';
+const VER = '8.7';
 const KEY = 'fsDig.v1';
 const LOGKEY = 'fsDig.log';
 if (!/duo\.arrove\.jp$/.test(location.hostname)) { alert('Arrove Duo の画面で押してください'); return; }
@@ -321,7 +321,9 @@ document.body.appendChild(ab);
 const $a = s => ab.querySelector(s);
 $a('[data-y=job]').value = A.job || S.job || ''; $a('[data-y=days]').value = String(S.days);
 const PICK = new Set();
-const drawFol = () => { const el = $a('[data-y=fol]'); if (!el) return; if (!apiOn()) { el.innerHTML = ''; return; } const why = !A.ph ? 'この人の電話番号が読めないため、送れません' : !isKansaiAddr($a('[data-y=addr]').value.trim() || A.addr) ? '住所が関西の人だけ送れます' : ''; const called = el.querySelector('[data-z=called]'); const on = called ? called.checked : true; el.innerHTML = `<div style="font-size:12px"><b>電話がつながらなかったとき</b>：案件にチェック → この人だけにフォームを送れます（10件まで）</div>${why ? `<div class="muted" style="color:#b42318">${why}</div>` : `<label style="font-size:12px;display:block;margin:3px 0"><input type="checkbox" data-z="called" ${on ? 'checked' : ''}> 電話した（文面に「先ほどお電話しました」を入れる）</label><button data-x="follow" class="${PICK.size ? 'on' : ''}" ${PICK.size ? '' : 'disabled'} style="width:100%">選んだ ${PICK.size}件のフォームをこの人に送る（送信画面の手前まで）</button>`}`; };
+const drawFol = () => { const el = $a('[data-y=fol]'); if (!el) return; if (!apiOn()) { el.innerHTML = ''; return; } const why = !A.ph ? 'この人の電話番号が読めないため、送れません' : !isKansaiAddr($a('[data-y=addr]').value.trim() || A.addr) ? '住所が関西の人だけ送れます' : ''; const called = el.querySelector('[data-z=called]'); const on = called ? called.checked : true; el.innerHTML = `<div style="font-size:12px"><b>電話がつながらなかったとき</b>：案件にチェック → この人だけにフォームを送れます（10件まで）</div>${why ? `<div class="muted" style="color:#b42318">${why}</div>` : `<label style="font-size:12px;display:block;margin:3px 0"><input type="checkbox" data-z="called" ${on ? 'checked' : ''}> 電話した（文面に「先ほどお電話しました」を入れる）</label><button data-x="follow" class="${PICK.size ? 'on' : ''}" ${PICK.size ? '' : 'disabled'} style="width:100%">選んだ ${PICK.size}件をこの人に送る（このページのSMS送信画面に文面を入れる）</button>`}<div data-y="folmsg">${folMsg}</div>`; };
+let folMsg = '';
+const say = (msg, bad, manual) => { folMsg = `<div style="margin-top:6px;padding:6px 8px;border-radius:8px;font-size:12px;line-height:1.6;background:${bad ? '#fef3f2' : '#ecfdf3'};color:${bad ? '#b42318' : '#067647'}">${esc(msg)}${manual ? '<br><button data-x="recsent" style="margin-top:4px">送った（記録する）</button>' : ''}</div>`; const el = $a('[data-y=folmsg]'); if (el) el.innerHTML = folMsg; };
 let cases = []; try { cases = await loadCases(); } catch (er) { $a('[data-y=res]').innerHTML = `<p class="muted">${esc(er.message)}</p>`; }
 const locate = async () => { if (A.loc && A.addr === $a('[data-y=addr]').value.trim()) return A.loc; A.addr = $a('[data-y=addr]').value.trim(); if (!A.addr) return null; const full = guessAddr(A.addr.replace(/\s+/g, '')); let g = null; for (let cut = full; cut && !g; ) { g = await geocode(cut).catch(() => null); if (g) break; const mk = muniKey(cut); if (mk && mk !== cut) { cut = mk; continue; } break; } A.approx = !!g; A.loc = g ? { lat: g.lat, lng: g.lng } : null; return A.loc; };
 const draw = async () => {
@@ -342,7 +344,8 @@ ab.addEventListener('click', async e => { const b = e.target.closest('button'); 
 if (b.dataset.x === 'close') ab.remove();
 if (b.dataset.x === 'go') await draw();
 if (b.dataset.x === 'main') { ab.remove(); location.href = '/intake'; }
-if (b.dataset.x === 'follow') { if (!PICK.size || !A.ph) return; const called = $a('[data-z=called]'); save(FOLLOWKEY, { ph: A.ph, name: A.name, ids: [...PICK].slice(0, 10), called: !called || called.checked, t: Date.now() }); b.disabled = true; b.textContent = '応募対応の画面に移ります…'; location.href = '/intake#fs_tel=' + A.ph; return; }
+if (b.dataset.x === 'follow') { if (!PICK.size || !A.ph || b.disabled) return; const called = $a('[data-z=called]'); b.disabled = true; try { await followInPage(A, [...PICK].slice(0, 10), !called || called.checked, say); } catch (er) { say('エラー：' + er.message, true); } const b2 = $a('[data-x=follow]'); if (b2) b2.disabled = !PICK.size; return; }
+if (b.dataset.x === 'recsent') { const a = window.__fsdigArm; if (a && !a.done && a.finish) a.finish(true, '送信記録と反響管理に残しました（手動で記録）。'); return; }
 if (b.dataset.ft) { const f = b.dataset.ft; S.fts = S.fts.includes(f) ? S.fts.filter(x => x !== f) : [...S.fts, f]; await draw(); }
 const id = b.dataset.det || b.dataset.cp; const c = id && cases.find(x => x.id === id); if (!c) return;
 if (b.dataset.det) { const box2 = ab.querySelector(`[data-detbox="${id}"]`); if (box2.style.display === 'none') { box2.textContent = [`住所：${c.a}`, c.tanto ? `施設の担当：${c.tanto}` : '', c.ftel ? `施設の電話：${c.ftel}` : '', c.hours ? `勤務時間：${c.hours}` : '', c.shift ? `勤務帯：${c.shift}` : '', `取得日：${c.d || ''}`, c.o || ''].filter(Boolean).join('\n'); box2.style.display = ''; b.textContent = '閉じる'; } else { box2.style.display = 'none'; b.textContent = '詳細'; } }
@@ -352,7 +355,6 @@ ab.addEventListener('change', async e => { const pid = e.target.dataset.pick; if
 ab.addEventListener('keydown', async e => { if (e.key === 'Enter' && e.target.dataset.y === 'addr') await draw(); });
 if (cases.length) await draw();
 }
-if (ASSIST) { if (PEEK) { try { await runPeek(); } catch (e) {} } else await runAssist(); return; }
 const box = document.createElement('div'); box.id = 'fsdig';
 box.innerHTML = `<style>${css}${cssM}</style><div class="hd"><h3>掘り起こしSMS <span class="muted">v${VER}</span></h3><button data-a="close">閉じる</button></div>
 <div class="mini" data-v="mini"></div>
@@ -426,7 +428,7 @@ ${HASH.tel && FOLLOW ? `<div class="warn" data-v="follownote">「近くの案件
 <div class="row"><button data-a="logcsv">CSVで書き出し</button></div>
 </details>
 </div>`;
-document.body.appendChild(box);
+if (!ASSIST) document.body.appendChild(box); // 応募者ページでは画面に出さず、判定だけに使う
 const $ = s => box.querySelector(s);
 const out = $('[data-v=out]');
 const setStep = n => box.querySelectorAll('[data-step]').forEach(x => { const k = Number(x.dataset.step); x.className = k === n ? 'on' : k < n ? 'done' : ''; });
@@ -437,7 +439,7 @@ const showOneLen = () => { const el = box.querySelector('[data-v=onelen]'); if (
 box.addEventListener('input', e => { if (/^(oneText|stopText|radText|center)$/.test(e.target.dataset.k)) { st[e.target.dataset.k] = e.target.value; showOneLen(); } });
 showOneLen();
 async function checkCenter() { const el = $('[data-v=centerres]'); if (!el) return; const q = (st.center || '').trim(); if (!q) { el.textContent = ''; return; } el.textContent = '場所を確認中…'; try { const g = await geocode(q); if (q !== (st.center || '').trim()) return; if (g) { CENTER = { ...g, label: cityLabel(g.city) }; el.textContent = '中心：' + g.pref + g.city + ' で見つかりました'; showOneLen(); } else el.innerHTML = '<span style="color:#b42318">場所が分かりません。「京都府宇治市」のように府県と市区町村から入れてください（駅名は使えません）</span>'; } catch (er) { el.textContent = er.message; } }
-if (st.area === '距離' && st.center) checkCenter();
+if (!ASSIST && st.area === '距離' && st.center) checkCenter();
 showCase();
 try { window.postMessage({ fsdig: 'time', time: st.morningTime || '' }, location.origin); } catch (e) {}
 box.addEventListener('change', e => {
@@ -448,7 +450,7 @@ if (e.target.dataset.k === 'gapDays' && last) out.insertAdjacentHTML('afterbegin
 if (e.target.dataset.k === 'center') { if (st.center !== st.caseAddr) { st.caseName = ''; st.caseAddr = ''; st.job = ''; st.caseLL = null; save(KEY, st); showCase(); } checkCenter(); } }
 if (e.target.dataset.city !== undefined && last) { const all = [...new Set(last.cand.map(c => cityOf(c.addr)))]; const cur = new Set(Array.isArray(st.cities[st.area]) ? st.cities[st.area] : all); if (e.target.checked) cur.add(e.target.dataset.city); else cur.delete(e.target.dataset.city); setCities([...cur]); }
 });
-if (HASH.dig || HASH.tel) setTimeout(() => autoRun(), 300);
+if (!ASSIST && (HASH.dig || HASH.tel)) setTimeout(() => autoRun(), 300);
 box.addEventListener('input', e => { const mi = e.target.dataset.bmemo; if (mi === undefined) return; const bd = last && last.bundles && last.bundles[Number(mi)]; if (bd) bd.memo = e.target.value; });
 box.addEventListener('input', e => { const k = e.target.dataset.cf; if (!k) return; const [bi, ci, f] = k.split('|'); const bd = last && last.bundles && last.bundles[Number(bi)]; const c = bd && bd.cases[Number(ci)]; if (!c) return; if (f === 'salary') c.salaryIn = e.target.value; else c.hoursIn = e.target.value; memoSaveCase(c); });
 box.addEventListener('change', e => { const bi = e.target.dataset.bcalled; if (bi !== undefined) { const bd = last && last.bundles && last.bundles[Number(bi)]; if (bd && !bd.prepared) { bd.called = e.target.checked; bd.customText = null; renderBundles(); } return; } if (e.target.dataset.v === 'telcalled') { telCalled = e.target.checked; renderPick(); } });
@@ -587,7 +589,7 @@ r.addr = realAddr || firstOf(x => addrArea(x.addr) ? x.addr : '') || r.addr;
 if (r.age == null) r.age = firstOf(x => x.age);
 if (!r.kana || kanaN(r.kana) === '') r.kana = firstOf(x => kanaN(x.kana) ? x.kana : '') || '';
 const area = areaOf(r.addr); // 住所で振り分け
-if (HASH.tel) { if (!list.some(x => x.ph === HASH.tel)) continue; }
+if (HASH.tel || follow) { const tel1 = follow ? follow.ph : HASH.tel; if (!list.some(x => x.ph === tel1)) continue; }
 else if (useLoc) {
 const gpOk = x => x.gp && !!muniKey(x.addr); // 住所が府県だけの人は、位置が府県の中心になっているので使わない
 const withGp = list.find(x => gpOk(x) && !/住所仮/.test(x.name)) || list.find(x => gpOk(x));
@@ -860,10 +862,11 @@ const ONE_L2 = '先ほどお電話いたしましたが、つながらなかっ�
 const oneHead = called => ONE_L1 + (called ? '\n' + ONE_L2 : '');
 const ONE_FORM = '{場所}で{職種}の求人をご案内しております。気になるお仕事を選んでお知らせください↓';
 const ONE_LINE = '{場所}で{職種}の求人をご案内しております。\n施設名などの詳細は公式LINEでお伝えします。下のリンクからお気軽にご連絡ください↓';
+const ONE_STOP = '※送信専用のため返信不可';
 var telCalled = true; // 反響管理から電話番号つきで開いたときの「電話した」
-const textDefault = bd => (bd.follow ? oneHead(bd.called) + '\n' + ONE_LINE + '\n{LINE}' : (st.textTpl || '')).split('{場所}').join(bd.label).split('{職種}').join(bd.jobText || bd.job).split('{件数}').join(String(bd.cases.length)).split('{コード}').join(bd.code).split('{LINE}').join(bundleLine(bd) || '（LINEのURLが未設定）');
+const textDefault = bd => (bd.follow ? oneHead(bd.called) + '\n' + ONE_LINE + '\n{LINE}\n' + ONE_STOP : (st.textTpl || '')).split('{場所}').join(bd.label).split('{職種}').join(bd.jobText || bd.job).split('{件数}').join(String(bd.cases.length)).split('{コード}').join(bd.code).split('{LINE}').join(bundleLine(bd) || '（LINEのURLが未設定）');
 function bundleText(bd) {
-if (bd.follow && !TEXTMODE()) return { text: (oneHead(bd.called) + '\n' + ONE_FORM).split('{場所}').join(bd.label).split('{職種}').join(bd.jobText || bd.job) + '\n' + bundleLink(bd), dropped: false };
+if (bd.follow && !TEXTMODE()) return { text: (oneHead(bd.called) + '\n' + ONE_FORM).split('{場所}').join(bd.label).split('{職種}').join(bd.jobText || bd.job) + '\n' + bundleLink(bd) + '\n' + ONE_STOP, dropped: false };
 if (TEXTMODE()) { const body = (bd.customText != null ? bd.customText : textDefault(bd)).trim(); if (bd.follow) return { text: body, dropped: false }; const stop = (st.textStop || '').trim(); return { text: '【ファーストスタッフィング】' + body + (stop ? '\n' + stop : ''), dropped: false }; }
 const names = bd.cases.map(c => (c.n || '').replace(/\s+/g, '')); const n = bd.cases.length; const url = bundleLink(bd);
 const mk = withNames => { const fac = withNames ? '（' + names.slice(0, 2).join('・') + (n > 2 ? 'ほか' : '') + '）' : ''; const body = (st.bundleText || '').trim().split('{場所}').join(bd.label).split('{職種}').join(bd.jobText || bd.job).split('{件数}').join(String(n)).split('{施設}').join(fac).split('{勤務}').join(shiftLabel(bd.cases.map(caseShifts))); const stop = apiOn() ? (st.bundleStop || '').trim() : (st.stopText || '').trim(); return '【ファーストスタッフィング】' + body + '\n詳しくは↓\n' + url + (stop ? '\n' + stop : ''); };
@@ -894,13 +897,54 @@ ${tm ? `<textarea data-btext="${i}" style="height:150px" ${bd.prepared ? 'readon
 <div data-v="queue"></div>`;
 renderQueue();
 }
+const smsDlg = () => [...document.querySelectorAll('[role=dialog]')].find(d => d.querySelector('textarea[aria-label="SMS本文"]') || (/応募者へのSMS送信/.test(d.innerText || '') && d.querySelector('textarea')));
+// Duoが送信の通信を出したかを見る（「送信する」が押されたあとの、Duo自身への送信だけ）
+if (!window.__fsdigFetchHook) { window.__fsdigFetchHook = true; const f0 = window.fetch; window.fetch = function (input, init) { const pr = f0.apply(this, arguments); try { const a = window.__fsdigArm; const m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase(); if (a && !a.done && a.clicked && m === 'POST') { const u = String((input && input.url) || input); if (u.startsWith('/') || u.startsWith(location.origin)) pr.then(r => { if (r.ok) a.postOk = true; else a.postFail = String(r.status); }, () => { a.postFail = '通信エラー'; }); } } catch (e) {} return pr; }; }
+function armInPage(dlg, say) {
+const arm = { clicked: 0, done: false, postOk: false, postFail: '' }; window.__fsdigArm = arm;
+arm.finish = (ok, msg) => { if (arm.done) return; arm.done = true; document.removeEventListener('click', onClick, true); if (ok) { markSent(0); say(msg || '送信を確認しました。送信記録と反響管理に残しました。'); } else say(msg, true); };
+const onClick = e => { const b = e.target && e.target.closest && e.target.closest('button'); if (!b || arm.done || b.disabled || !b.closest('[role=dialog]')) return; if (!/^送信(する)?$/.test((b.innerText || '').trim())) return; arm.clicked = Date.now(); arm.postOk = false; arm.postFail = '';
+if (arm.timer) clearInterval(arm.timer); let n = 0; arm.timer = setInterval(() => { n++; if (arm.done) { clearInterval(arm.timer); return; } if (arm.postFail) { clearInterval(arm.timer); arm.clicked = 0; say('送信がエラーになったようです（' + arm.postFail + '）。記録していません。もう一度「送信する」を押すか、送れていた場合は下の「送った（記録する）」を押してください。', true, true); return; } const open = !!smsDlg(); if (arm.postOk && !open) { clearInterval(arm.timer); arm.finish(true); return; } if (n >= 60) { clearInterval(arm.timer); arm.clicked = 0; say(open ? '「送信する」のあと、送信できたかを確認できませんでした。記録はしていません。送れていた場合だけ、下の「送った（記録する）」を押してください。' : '画面は閉じましたが、送信できたかを確認できませんでした。記録はしていません。送れていた場合だけ、下の「送った（記録する）」を押してください。', true, true); } }, 500); };
+document.addEventListener('click', onClick, true);
+return arm;
+}
+async function followInPage(A, ids, called, say) {
+if (quietNow()) { say('22時〜翌朝8時は送れません（送信は22時までのルール）。朝8時以降にお願いします。', true); return; }
+if (!apiOn()) { say('案件ページのサーバーが未設定のため、使えません。', true); return; }
+if (window.__fsdigArm && !window.__fsdigArm.done) { window.__fsdigArm.done = true; }
+const pend = load(PENDKEY, []); const hk = fsHankyo(pend.length ? pend : undefined); hk.catch(() => {}); // クリックの中で呼ぶ（反響管理の小窓）
+say('確認しています…（配信停止・NGリスト・連絡制限）');
+let cs = []; try { CASES = await loadCases(); cs = CASES.filter(c => ids.includes(c.id)); } catch (er) { say(er.message, true); return; }
+if (!cs.length) { say('選んだ案件が見つかりませんでした。もう一度「探す」を押してください。', true); return; }
+last = null; queue = [];
+await run(document.createElement('button'), hk, pend.length, false, { cases: cs, follow: { ph: A.ph, name: A.name, called: !!called, inpage: true } });
+const bd = last && last.mode === 'bundles' && last.bundles && last.bundles[0];
+if (!bd || !bd.follow) { say('準備できませんでした。' + (out.textContent || '').replace(/\s+/g, ' ').slice(0, 200), true); return; }
+if (!bd.people.length) { const ex = Object.keys(bd.ex || {}); say(ex.length ? 'この人には送れません。理由：' + ex.join('、') + '。文面は入れていません。' : 'この電話番号の人を応募者の検索で見つけられなかったため、止めました。文面は入れていません。', true); return; }
+say('案件ページを作っています…');
+try { await makeBundlePage(bd); } catch (er) { say('案件ページを作れませんでした：' + er.message + '（もう一度押してください）', true); return; }
+const text = bundleText(bd).text; bd.text = text; bd.prepared = true; bd.sentMode = 'form';
+let dlg = smsDlg();
+if (!dlg) { const ob = document.querySelector('button[aria-label="応募者へのSMS送信"]'); if (ob) { ob.click(); for (let k = 0; k < 25 && !dlg; k++) { await sleep(200); dlg = smsDlg(); } } }
+if (!dlg) { say('先に、画面下の「SMS」（応募者へのSMS送信）を開いてから、もう一度押してください。', true); return; }
+if (!P(dlg.innerText || '').includes(A.ph)) { say('開いているSMS送信画面が、この人のものではないようです。この人のSMS送信画面を開き直してから、もう一度押してください。', true); return; }
+const ta = dlg.querySelector('textarea[aria-label="SMS本文"]') || dlg.querySelector('textarea');
+if (!ta) { say('SMS送信画面の「メッセージ」欄が見つかりませんでした。', true); return; }
+if ((ta.value || '').trim() && ta.value !== text) { say('「メッセージ」欄にすでに文が入っています。消してから、もう一度押してください（勝手に上書きしません）。', true); return; }
+setV(ta, text);
+if (ta.value !== text) { say('「メッセージ」欄に文面を入れられませんでした。', true); return; }
+queue = [{ seg: 7, ab: 'b', src: bundleSrc(bd), text, people: bd.people.slice(0, 1), done: false, label: '1人あて（応募者ページ）', bundle: bd }];
+const arm = armInPage(dlg, say); window.__fsdigInPage = { text, token: bd.token, ph: A.ph };
+say('文面を入れました（' + text.length + '文字・' + Math.ceil(text.length / 70) + '通分）。内容を確かめて、確認用の電話番号を入れ、「送信する」を自分で押してください。送信されたら自動で記録します。', false, false, arm);
+}
+async function makeBundlePage(bd) { if (bd.token) return; const d = await api({ action: 'digCreateBundle', sender_email: (st.sender || '').trim(), job: bd.job, label: bd.label, cases: bd.cases.map(c => ({ id: c.id, n: c.n, pref: c.pref, city: c.city || cityOf(c.a), job: c.job, svc: c.svc || '', st: c.stn || '', shifts: caseShifts(c), shift: c.shiftTouched ? (shiftLabel([caseShifts(c)]).replace(/の$/, '') || caseShifts(c).join('・')) : '', consult: caseConsult(c), consult_text: caseConsult(c) ? CONSULT_TEXT : '', salary: (c.salaryIn || '').trim(), hours: (c.hoursIn != null ? c.hoursIn : (c.hours || '')).trim() })), note: (bd.note || '').trim(), src: bundleSrc(bd) }, true); bd.token = d.token; bd.url = d.url || (DPAGE + d.token); }
 async function prepareBundle(i, btn) {
 const bd = last && last.bundles && last.bundles[i]; if (!bd) return;
 const picked = bd.picked || []; if (!picked.length) return;
 if (TEXTMODE()) { const body = (bd.customText != null ? bd.customText : textDefault(bd)); if (/（ここに条件を書く/.test(body)) { box.querySelectorAll('[data-v=prepwarn]').forEach(x => x.remove()); (btn.closest('.row') || btn).insertAdjacentHTML('beforebegin', '<div class="warn" data-v="prepwarn">文面の「（ここに条件を書く…）」の行を、実際の条件に書き換えてから押してください。</div>'); return; } if (!lineLink('')) return; }
 if (!TEXTMODE() && !bd.token && apiOn()) {
 btn.disabled = true; btn.textContent = '案件ページを作っています…';
-try { const d = await api({ action: 'digCreateBundle', sender_email: (st.sender || '').trim(), job: bd.job, label: bd.label, cases: bd.cases.map(c => ({ id: c.id, n: c.n, pref: c.pref, city: c.city || cityOf(c.a), job: c.job, svc: c.svc || '', st: c.stn || '', shifts: caseShifts(c), shift: c.shiftTouched ? (shiftLabel([caseShifts(c)]).replace(/の$/, '') || caseShifts(c).join('・')) : '', consult: caseConsult(c), consult_text: caseConsult(c) ? CONSULT_TEXT : '', salary: (c.salaryIn || '').trim(), hours: (c.hoursIn != null ? c.hoursIn : (c.hours || '')).trim() })), note: (bd.note || '').trim(), src: bundleSrc(bd) }, true); bd.token = d.token; bd.url = d.url || (DPAGE + d.token); }
+try { await makeBundlePage(bd); }
 catch (er) { btn.disabled = false; btn.textContent = '送る準備（案件ページを作って送信画面を開く）'; out.insertAdjacentHTML('afterbegin', `<div class="warn">案件ページを作れませんでした：${esc(er.message)}<br>もう一度押すか、上の「文面で送る」に切り替えれば今すぐ送れます。</div>`); return; }
 }
 const { text } = bundleText(bd); bd.text = text; bd.prepared = true; bd.sentMode = modeOverride || st.bundleMode;
@@ -927,7 +971,7 @@ const N = Math.min(1000, Math.max(0, Number(st.count) || 0)); const picked = [];
 for (let sg = 1; sg <= 6 && picked.length < N; sg++) { const inSeg = pool.filter(c => c.seg === sg); const room = sg === 6 ? Math.min(cap6, N - picked.length) : N - picked.length; picked.push(...inSeg.slice(0, room)); }
 lastPicked = picked; window.__fsdigPicked = picked.map(p => p.ph);
 queue = [];
-if (HASH.tel) { if (picked.length) { const r = picked[0]; const pref = KANSAI.find(p => (r.addr || '').startsWith(p)) || ''; const mk = pref ? muniKey(r.addr) : null; const label = mk ? cityLabel(mk.slice(pref.length)) : ''; const code = label ? MUNI[pref + label] : ''; const job = (r.jobs || []).length === 1 ? r.jobs[0] : ''; const src = 'd' + AREA_CODE[r.areaKey || curArea()] + '0x'; let q = ''; if (PREF_PARAM[pref]) { q = '&pref=' + PREF_PARAM[pref]; if (code) q += '&c=' + code; if (job) q += '&j=' + (job === '介護' ? 'k' : 'n'); } const text = (oneHead(telCalled) + '\n' + ONE_FORM).split('{場所}').join(label || pref || 'お住まいの地域').split('{職種}').join(job || '看護・介護') + '\nhttps://fs-kansai-line.pages.dev/?src=' + src + q; queue.push({ seg: 0, ab: 'x', src, text, people: picked.slice(0, 1), done: false, label: '1人あて' }); } }
+if (HASH.tel) { if (picked.length) { const r = picked[0]; const pref = KANSAI.find(p => (r.addr || '').startsWith(p)) || ''; const mk = pref ? muniKey(r.addr) : null; const label = mk ? cityLabel(mk.slice(pref.length)) : ''; const code = label ? MUNI[pref + label] : ''; const job = (r.jobs || []).length === 1 ? r.jobs[0] : ''; const src = 'd' + AREA_CODE[r.areaKey || curArea()] + '0x'; let q = ''; if (PREF_PARAM[pref]) { q = '&pref=' + PREF_PARAM[pref]; if (code) q += '&c=' + code; if (job) q += '&j=' + (job === '介護' ? 'k' : 'n'); } const text = (oneHead(telCalled) + '\n' + ONE_FORM).split('{場所}').join(label || pref || 'お住まいの地域').split('{職種}').join(job || '看護・介護') + '\nhttps://fs-kansai-line.pages.dev/?src=' + src + q + '\n' + ONE_STOP; queue.push({ seg: 0, ab: 'x', src, text, people: picked.slice(0, 1), done: false, label: '1人あて' }); } }
 else if (st.one && st.byCity && st.area !== '距離' && !HASH.tel) { groupQueue(picked); }
 else if (st.one) { if (picked.length) { const m = msgFor(0, 'x', HASH.tel ? picked[0].areaKey : null); const B = Math.max(1, Math.min(1000, Number(st.batch) || 300)); const parts = Math.ceil(picked.length / B); for (let k = 0; k < parts; k++) queue.push({ seg: 0, ab: 'x', src: m.src, text: m.text, people: picked.slice(k * B, (k + 1) * B), done: false, part: parts > 1 ? `（${k + 1}／${parts}回目）` : '' }); } }
 else for (let sg = 1; sg <= 6; sg++) { const ps = picked.filter(p => p.seg === sg); if (!ps.length) continue; for (const ab of ['a', 'b']) { const people = ps.filter((_, i) => (i % 2 === 0) === (ab === 'a')); if (!people.length) continue; const m = msgFor(sg, ab, HASH.tel ? people[0].areaKey : null); queue.push({ seg: sg, ab, src: m.src, text: m.text, people, done: false }); } }
@@ -988,4 +1032,5 @@ $('[data-v=mini]').style.display = 'none'; box.querySelector('.bd').style.displa
 Object.assign(box.style, { top: '16px', bottom: 'auto', right: '16px', left: 'auto', width: '470px' });
 renderQueue();
 }
+if (ASSIST) { if (PEEK) { try { await runPeek(); } catch (e) {} } else await runAssist(); }
 })();

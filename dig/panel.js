@@ -1,5 +1,5 @@
 (async () => {
-const VER = '8.7';
+const VER = '8.8';
 const KEY = 'fsDig.v1';
 const LOGKEY = 'fsDig.log';
 if (!/duo\.arrove\.jp$/.test(location.hostname)) { alert('Arrove Duo の画面で押してください'); return; }
@@ -321,8 +321,11 @@ document.body.appendChild(ab);
 const $a = s => ab.querySelector(s);
 $a('[data-y=job]').value = A.job || S.job || ''; $a('[data-y=days]').value = String(S.days);
 const PICK = new Set();
-const drawFol = () => { const el = $a('[data-y=fol]'); if (!el) return; if (!apiOn()) { el.innerHTML = ''; return; } const why = !A.ph ? 'この人の電話番号が読めないため、送れません' : !isKansaiAddr($a('[data-y=addr]').value.trim() || A.addr) ? '住所が関西の人だけ送れます' : ''; const called = el.querySelector('[data-z=called]'); const on = called ? called.checked : true; el.innerHTML = `<div style="font-size:12px"><b>電話がつながらなかったとき</b>：案件にチェック → この人だけにフォームを送れます（10件まで）</div>${why ? `<div class="muted" style="color:#b42318">${why}</div>` : `<label style="font-size:12px;display:block;margin:3px 0"><input type="checkbox" data-z="called" ${on ? 'checked' : ''}> 電話した（文面に「先ほどお電話しました」を入れる）</label><button data-x="follow" class="${PICK.size ? 'on' : ''}" ${PICK.size ? '' : 'disabled'} style="width:100%">選んだ ${PICK.size}件をこの人に送る（このページのSMS送信画面に文面を入れる）</button>`}<div data-y="folmsg">${folMsg}</div>`; };
+const drawFol = () => { const el = $a('[data-y=fol]'); if (!el) return; if (!apiOn()) { el.innerHTML = ''; return; } const why = !A.ph ? 'この人の電話番号が読めないため、送れません' : !isKansaiAddr($a('[data-y=addr]').value.trim() || A.addr) ? '住所が関西の人だけ送れます' : ''; const called = el.querySelector('[data-z=called]'); const on = called ? called.checked : true; el.innerHTML = `<div style="font-size:12px"><b>電話がつながらなかったとき</b>：案件にチェック → この人だけにフォームを送れます（10件まで）</div>${why ? `<div class="muted" style="color:#b42318">${why}</div>` : `<label style="font-size:12px;display:block;margin:3px 0"><input type="checkbox" data-z="called" ${on ? 'checked' : ''}> 電話した（文面に「先ほどお電話しました」を入れる）</label>${pickRows()}<div style="display:flex;gap:6px;margin:4px 0"><button data-fm="form" class="${FM() === 'form' ? 'on' : ''}" style="flex:1">案件ページ（フォーム）</button><button data-fm="line" class="${FM() === 'line' ? 'on' : ''}" style="flex:1">公式LINEに誘導</button></div><button data-x="follow" class="${(PICK.size || FM() === 'line') ? 'on' : ''}" ${(PICK.size || FM() === 'line') ? '' : 'disabled'} style="width:100%">${FM() === 'line' ? (PICK.size ? `選んだ ${PICK.size}件を番号つきで案内して、公式LINEに誘導する` : 'この人の地域で、公式LINEの案内を送る') : `選んだ ${PICK.size}件をこの人に送る`}（このページのSMS送信画面に文面を入れる）</button>${FM() === 'line' ? `<div class="muted">施設名は出さず、公式LINE（${esc((st.lineUrl || '').trim())}）に誘導します。案件を選ばなくても送れます</div>` : ''}`}<div data-y="folmsg">${folMsg}</div>`; };
 let folMsg = '';
+const FM = () => (S.fmode === 'line' ? 'line' : 'form');
+const pickedCases = () => cases.filter(c => PICK.has(c.id)); // 文面の番号と同じ並び（案件データの順）
+const pickRows = () => { const ps = pickedCases(); if (!ps.length) return ''; return `<div style="max-height:170px;overflow:auto;border:1px solid #e6eaf2;border-radius:8px;padding:4px 8px;margin:4px 0"><div class="muted">選んだ案件の勤務と時給（フォームにも文面にも出ます。全部にチェック＝勤務は書かない）</div>${ps.map((c, k) => `<div style="padding:4px 0;${k ? 'border-top:1px solid #eef1f6' : ''}"><div style="font-size:12px"><b>${CIRC[k] || ''}${esc(c.n)}</b> <span class="muted">${esc(c.svc || c.ft || '')}・${esc(c.city || cityOf(c.a))}</span>${c.memoT ? ` <span style="color:#067647">前回（${memoDay(c.memoT)}）の入力</span>` : ''}</div><div style="display:flex;gap:4px 8px;flex-wrap:wrap;align-items:center;font-size:12px">${SHIFTS.map(sh => `<label><input type="checkbox" data-fs="${esc(c.id)}|${sh}" ${caseShifts(c).includes(sh) ? 'checked' : ''}> ${sh}</label>`).join('')}<input data-fc="${esc(c.id)}" value="${esc(c.salaryIn || '')}" placeholder="時給1,600円〜／夜勤1回25,000円" style="flex:1 1 150px;min-width:0"></div></div>`).join('')}</div>${FM() === 'line' ? `<label style="font-size:12px;display:block"><input type="checkbox" data-z="names" ${S.fnames ? 'checked' : ''}> 文面に施設名を出す（外すと「特養（宇治市）」のように種別と市だけ）</label>` : ''}`; };
 const say = (msg, bad, manual) => { folMsg = `<div style="margin-top:6px;padding:6px 8px;border-radius:8px;font-size:12px;line-height:1.6;background:${bad ? '#fef3f2' : '#ecfdf3'};color:${bad ? '#b42318' : '#067647'}">${esc(msg)}${manual ? '<br><button data-x="recsent" style="margin-top:4px">送った（記録する）</button>' : ''}</div>`; const el = $a('[data-y=folmsg]'); if (el) el.innerHTML = folMsg; };
 let cases = []; try { cases = await loadCases(); } catch (er) { $a('[data-y=res]').innerHTML = `<p class="muted">${esc(er.message)}</p>`; }
 const locate = async () => { if (A.loc && A.addr === $a('[data-y=addr]').value.trim()) return A.loc; A.addr = $a('[data-y=addr]').value.trim(); if (!A.addr) return null; const full = guessAddr(A.addr.replace(/\s+/g, '')); let g = null; for (let cut = full; cut && !g; ) { g = await geocode(cut).catch(() => null); if (g) break; const mk = muniKey(cut); if (mk && mk !== cut) { cut = mk; continue; } break; } A.approx = !!g; A.loc = g ? { lat: g.lat, lng: g.lng } : null; return A.loc; };
@@ -344,14 +347,16 @@ ab.addEventListener('click', async e => { const b = e.target.closest('button'); 
 if (b.dataset.x === 'close') ab.remove();
 if (b.dataset.x === 'go') await draw();
 if (b.dataset.x === 'main') { ab.remove(); location.href = '/intake'; }
-if (b.dataset.x === 'follow') { if (!PICK.size || !A.ph || b.disabled) return; const called = $a('[data-z=called]'); b.disabled = true; try { await followInPage(A, [...PICK].slice(0, 10), !called || called.checked, say); } catch (er) { say('エラー：' + er.message, true); } const b2 = $a('[data-x=follow]'); if (b2) b2.disabled = !PICK.size; return; }
+if (b.dataset.fm) { S.fmode = b.dataset.fm; save('fsDig.assist', Object.assign(load('fsDig.assist', {}), { fmode: S.fmode })); drawFol(); return; }
+if (b.dataset.x === 'follow') { if ((!PICK.size && FM() !== 'line') || !A.ph || b.disabled) return; const called = $a('[data-z=called]'); b.disabled = true; try { await followInPage(A, [...PICK].slice(0, 10), !called || called.checked, say, FM(), !!S.fnames); } catch (er) { say('エラー：' + er.message, true); } drawFol(); return; }
 if (b.dataset.x === 'recsent') { const a = window.__fsdigArm; if (a && !a.done && a.finish) a.finish(true, '送信記録と反響管理に残しました（手動で記録）。'); return; }
 if (b.dataset.ft) { const f = b.dataset.ft; S.fts = S.fts.includes(f) ? S.fts.filter(x => x !== f) : [...S.fts, f]; await draw(); }
 const id = b.dataset.det || b.dataset.cp; const c = id && cases.find(x => x.id === id); if (!c) return;
 if (b.dataset.det) { const box2 = ab.querySelector(`[data-detbox="${id}"]`); if (box2.style.display === 'none') { box2.textContent = [`住所：${c.a}`, c.tanto ? `施設の担当：${c.tanto}` : '', c.ftel ? `施設の電話：${c.ftel}` : '', c.hours ? `勤務時間：${c.hours}` : '', c.shift ? `勤務帯：${c.shift}` : '', `取得日：${c.d || ''}`, c.o || ''].filter(Boolean).join('\n'); box2.style.display = ''; b.textContent = '閉じる'; } else { box2.style.display = 'none'; b.textContent = '詳細'; } }
 if (b.dataset.cp) { const t = `${c.n}（${c.city || cityOf(c.a)}・${c.svc || c.ft || ''}・${c.job}）${c.hours ? ' ' + c.hours : ''}`; try { await navigator.clipboard.writeText(t); b.textContent = 'コピー済'; } catch (er) { prompt('コピーしてください', t); } }
 });
-ab.addEventListener('change', async e => { const pid = e.target.dataset.pick; if (pid !== undefined) { if (e.target.checked) { if (PICK.size >= 10) { e.target.checked = false; return; } PICK.add(pid); } else PICK.delete(pid); drawFol(); return; } if (e.target.dataset.z) return; if (e.target.dataset.y) await draw(); });
+ab.addEventListener('change', async e => { const pid = e.target.dataset.pick; if (pid !== undefined) { if (e.target.checked) { if (PICK.size >= 10) { e.target.checked = false; return; } PICK.add(pid); const c0 = cases.find(c => c.id === pid); if (c0) memoApply([{ cases: [c0], note: 'x' }]); } else PICK.delete(pid); drawFol(); return; } const fs = e.target.dataset.fs; if (fs) { const [cid, sh] = fs.split('|'); const c = cases.find(x => x.id === cid); if (!c) return; const cur = new Set(caseShifts(c)); if (e.target.checked) cur.add(sh); else cur.delete(sh); if (!cur.size) { e.target.checked = true; return; } c.shifts = SHIFTS.filter(x => cur.has(x)); c.shiftTouched = true; memoSaveCase(c); return; } if (e.target.dataset.z === 'names') { S.fnames = e.target.checked; save('fsDig.assist', Object.assign(load('fsDig.assist', {}), { fnames: S.fnames })); return; } if (e.target.dataset.z) return; if (e.target.dataset.y) await draw(); });
+ab.addEventListener('input', e => { const cid = e.target.dataset.fc; if (cid === undefined) return; const c = cases.find(x => x.id === cid); if (c) { c.salaryIn = e.target.value; memoSaveCase(c); } });
 ab.addEventListener('keydown', async e => { if (e.key === 'Enter' && e.target.dataset.y === 'addr') await draw(); });
 if (cases.length) await draw();
 }
@@ -527,9 +532,9 @@ var followUsed = false;
 async function takeFollow() { if (!FOLLOW || followUsed) return undefined; followUsed = true; save(FOLLOWKEY, null); try { CASES = await loadCases(); const cs = CASES.filter(c => FOLLOW.ids.includes(c.id)); if (cs.length) return { cases: cs, follow: FOLLOW }; } catch (e) {} return undefined; }
 async function run(b, hkPromise, pendN, auto, opts) {
 const morning = !!(opts && opts.morning);
-const follow = (opts && opts.follow) || null; modeOverride = follow ? 'form' : null;
+const follow = (opts && opts.follow) || null; modeOverride = follow ? (follow.mode === 'line' ? 'text' : 'form') : null;
 let bundles = (opts && opts.cases && opts.cases.length) ? await makeBundles(opts.cases) : null;
-if (follow && bundles && bundles.length) { const all = bundles.flatMap(b => b.cases).slice(0, 10); const b0 = bundles[0]; const cities = [...new Set(all.map(c => c.city || cityOf(c.a)).filter(Boolean))]; const jobs = [...new Set(all.map(c => c.job === '看護' ? '看護' : '介護'))]; bundles = [Object.assign({}, b0, { cases: all, job: jobs[0], jobText: jobs.join('・'), cities, label: cities.slice(0, 2).join('・') + (cities.length > 2 ? 'ほか' : ''), radM: Infinity, people: [], follow: true, called: !!follow.called })]; }
+if (follow && bundles && bundles.length) { const all = bundles.flatMap(b => b.cases).sort((x, y) => opts.cases.indexOf(x) - opts.cases.indexOf(y)).slice(0, 10); const b0 = bundles[0]; const cities = [...new Set(all.map(c => c.city || cityOf(c.a)).filter(Boolean))]; const jobs = [...new Set(all.map(c => c.job === '看護' ? '看護' : '介護'))]; bundles = [Object.assign({}, b0, { cases: all, job: jobs[0], jobText: follow.jobText || jobs.join('・'), cities, label: cities.slice(0, 2).join('・') + (cities.length > 2 ? 'ほか' : ''), radM: Infinity, people: [], follow: true, called: !!follow.called, fnames: !!follow.names, listed: !!follow.listed })]; }
 b.disabled = true; setStep(2); out.innerHTML = '<div class="bar"><i data-v="barv"></i></div><p class="muted" data-v="prog">準備中…</p>';
 let stepN = 0; const total = 1 + SEARCH.length + 2; let lastKey = '';
 const prog = m => { const key = m.startsWith('「') ? m : /^(スタッフ|マッチング)/.test(m) ? m.split('：')[0] : /受け取り中/.test(m) ? 'hk' : lastKey; if (key !== lastKey) { lastKey = key; stepN = Math.min(total, stepN + 1); } const p = $('[data-v=prog]'); if (p) p.textContent = m; const bv = $('[data-v=barv]'); if (bv) bv.style.width = Math.round(stepN / total * 100) + '%'; };
@@ -864,7 +869,12 @@ const ONE_FORM = '{場所}で{職種}の求人をご案内しております。�
 const ONE_LINE = '{場所}で{職種}の求人をご案内しております。\n施設名などの詳細は公式LINEでお伝えします。下のリンクからお気軽にご連絡ください↓';
 const ONE_STOP = '※送信専用のため返信不可';
 var telCalled = true; // 反響管理から電話番号つきで開いたときの「電話した」
-const textDefault = bd => (bd.follow ? oneHead(bd.called) + '\n' + ONE_LINE + '\n{LINE}\n' + ONE_STOP : (st.textTpl || '')).split('{場所}').join(bd.label).split('{職種}').join(bd.jobText || bd.job).split('{件数}').join(String(bd.cases.length)).split('{コード}').join(bd.code).split('{LINE}').join(bundleLine(bd) || '（LINEのURLが未設定）');
+const CIRC = '①②③④⑤⑥⑦⑧⑨⑩';
+const caseLine = (c, k, names) => { const sh = caseShifts(c); const lab = sh.length >= 4 ? '' : (shiftLabel([sh]).replace(/の$/, '') || sh.join('・')); const sal = (c.salaryIn || '').trim(); return (CIRC[k] || (k + 1) + '.') + (names ? (c.n || '').replace(/\s+/g, '') : (c.svc || c.job || '施設')) + '（' + (c.city || cityOf(c.a)) + '）' + [lab, sal].filter(Boolean).join('・'); };
+const ONE_LIST_HEAD = 'ご登録いただいた内容から、ご提案したい案件がございます。';
+const ONE_LIST_TAIL = '気になる案件がございましたら、公式LINEにご登録のうえ、お名前と番号をお送りください↓';
+const followListText = bd => oneHead(bd.called) + '\n' + ONE_LIST_HEAD + '\n' + bd.cases.map((c, k) => caseLine(c, k, bd.fnames)).join('\n') + '\n' + ONE_LIST_TAIL + '\n' + (bundleLine(bd) || '（LINEのURLが未設定）') + '\n' + ONE_STOP;
+const textDefault = bd => (bd.follow && bd.listed) ? followListText(bd) : (bd.follow ? oneHead(bd.called) + '\n' + ONE_LINE + '\n{LINE}\n' + ONE_STOP : (st.textTpl || '')).split('{場所}').join(bd.label).split('{職種}').join(bd.jobText || bd.job).split('{件数}').join(String(bd.cases.length)).split('{コード}').join(bd.code).split('{LINE}').join(bundleLine(bd) || '（LINEのURLが未設定）');
 function bundleText(bd) {
 if (bd.follow && !TEXTMODE()) return { text: (oneHead(bd.called) + '\n' + ONE_FORM).split('{場所}').join(bd.label).split('{職種}').join(bd.jobText || bd.job) + '\n' + bundleLink(bd) + '\n' + ONE_STOP, dropped: false };
 if (TEXTMODE()) { const body = (bd.customText != null ? bd.customText : textDefault(bd)).trim(); if (bd.follow) return { text: body, dropped: false }; const stop = (st.textStop || '').trim(); return { text: '【ファーストスタッフィング】' + body + (stop ? '\n' + stop : ''), dropped: false }; }
@@ -908,22 +918,30 @@ if (arm.timer) clearInterval(arm.timer); let n = 0; arm.timer = setInterval(() =
 document.addEventListener('click', onClick, true);
 return arm;
 }
-async function followInPage(A, ids, called, say) {
+async function followInPage(A, ids, called, say, mode, names) {
+const line = mode === 'line';
 if (quietNow()) { say('22時〜翌朝8時は送れません（送信は22時までのルール）。朝8時以降にお願いします。', true); return; }
-if (!apiOn()) { say('案件ページのサーバーが未設定のため、使えません。', true); return; }
+if (!line && !apiOn()) { say('案件ページのサーバーが未設定のため、使えません。', true); return; }
+if (line && !(st.lineUrl || '').trim()) { say('公式LINEのURLが未設定です。', true); return; }
 if (window.__fsdigArm && !window.__fsdigArm.done) { window.__fsdigArm.done = true; }
 const pend = load(PENDKEY, []); const hk = fsHankyo(pend.length ? pend : undefined); hk.catch(() => {}); // クリックの中で呼ぶ（反響管理の小窓）
 say('確認しています…（配信停止・NGリスト・連絡制限）');
 let cs = []; try { CASES = await loadCases(); cs = CASES.filter(c => ids.includes(c.id)); } catch (er) { say(er.message, true); return; }
+let jobText = ''; const listed = line && cs.length > 0;
+if (!cs.length && line) { // 案件を選ばずにLINEへ誘導：その人の住所と応募職種で文面を作る
+const pref = KANSAI.find(p => guessAddr((A.addr || '').replace(/\s+/g, '')).startsWith(p)) || ''; const full = guessAddr((A.addr || '').replace(/\s+/g, ''));
+if (!A.loc || !pref || !muniKey(full)) { say('この人の住所（市区町村）が分からないため、案件を1件以上選んでから押してください。', true); return; }
+cs = [{ id: 'self', n: '（案件の指定なし）', a: full, pref, city: cityOf(full), job: A.job === '看護' ? '看護' : '介護', svc: '', lat: A.loc.lat, lon: A.loc.lng }]; if (!A.job) jobText = '看護・介護';
+}
 if (!cs.length) { say('選んだ案件が見つかりませんでした。もう一度「探す」を押してください。', true); return; }
 last = null; queue = [];
-await run(document.createElement('button'), hk, pend.length, false, { cases: cs, follow: { ph: A.ph, name: A.name, called: !!called, inpage: true } });
+await run(document.createElement('button'), hk, pend.length, false, { cases: cs, follow: { ph: A.ph, name: A.name, called: !!called, inpage: true, mode: line ? 'line' : 'form', jobText, listed, names: !!names } });
 const bd = last && last.mode === 'bundles' && last.bundles && last.bundles[0];
 if (!bd || !bd.follow) { say('準備できませんでした。' + (out.textContent || '').replace(/\s+/g, ' ').slice(0, 200), true); return; }
 if (!bd.people.length) { const ex = Object.keys(bd.ex || {}); say(ex.length ? 'この人には送れません。理由：' + ex.join('、') + '。文面は入れていません。' : 'この電話番号の人を応募者の検索で見つけられなかったため、止めました。文面は入れていません。', true); return; }
-say('案件ページを作っています…');
-try { await makeBundlePage(bd); } catch (er) { say('案件ページを作れませんでした：' + er.message + '（もう一度押してください）', true); return; }
-const text = bundleText(bd).text; bd.text = text; bd.prepared = true; bd.sentMode = 'form';
+if (!line) { say('案件ページを作っています…');
+try { await makeBundlePage(bd); } catch (er) { say('案件ページを作れませんでした：' + er.message + '（もう一度押してください）', true); return; } }
+const text = bundleText(bd).text; bd.text = text; bd.prepared = true; bd.sentMode = line ? 'text' : 'form';
 let dlg = smsDlg();
 if (!dlg) { const ob = document.querySelector('button[aria-label="応募者へのSMS送信"]'); if (ob) { ob.click(); for (let k = 0; k < 25 && !dlg; k++) { await sleep(200); dlg = smsDlg(); } } }
 if (!dlg) { say('先に、画面下の「SMS」（応募者へのSMS送信）を開いてから、もう一度押してください。', true); return; }

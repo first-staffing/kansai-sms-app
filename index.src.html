@@ -17923,4 +17923,56 @@ body.r800list.r800fold #app .r614filterBottom{padding-top:10px;padding-bottom:10
   setInterval(function(){try{paintBar();if(String(location.hash||"").indexOf("#/responses")===0&&cur())filterResp()}catch(e){}},4000);
   setTimeout(paintBar,0);
 }catch(e){try{console.warn("r990",e)}catch(_){}}})();</script>
+<script id="r991pcsms">/* 9.9.1 (2026-12-11): ユーザー指示「PCから送るようにできひんのかな？」→「それでいい」
+   PC (Windows / Mac) で SMS を開くとき: sms: に飛ぶ代わりに、宛先と本文をコピーできる画面を出し、
+   「スマートフォン連携で開く」(sms:番号?body=) を押せるようにする。送信済みの記録など、ほかの流れはそのまま。
+   スマホでは何もしない。 */
+(function(){try{
+  var ua=navigator.userAgent||"";
+  var mobile=/iPhone|iPad|iPod|Android|Mobile/i.test(ua)||(/Macintosh/.test(ua)&&(navigator.maxTouchPoints||0)>1);
+  if(mobile)return;
+  window.r991IsPc=true;
+  function parse(href){
+    var s=String(href||"");if(s.indexOf("sms:")!==0)return null;
+    var rest=s.slice(4),i=rest.search(/[?&]/);
+    var num=(i<0?rest:rest.slice(0,i)).replace(/[^0-9+]/g,"");
+    var body="";var m=rest.match(/[?&]body=([^&]*)/);
+    if(m){try{body=decodeURIComponent(m[1].replace(/\+/g,"%20"))}catch(e){body=m[1]}}
+    return {num:num,body:body};
+  }
+  function pretty(d){d=String(d||"").replace(/^\+81/,"0");if(/^0\d{10}$/.test(d))return d.slice(0,3)+"-"+d.slice(3,7)+"-"+d.slice(7);if(/^0\d{9}$/.test(d))return d.slice(0,2)+"-"+d.slice(2,6)+"-"+d.slice(6);return d}
+  function copy(t,btn,label){
+    var ok=function(){if(btn){btn.textContent="コピーしました";setTimeout(function(){btn.textContent=label},1800)}};
+    var old=function(){try{var ta=document.createElement("textarea");ta.value=t;ta.style.cssText="position:fixed;left:-9999px;top:0";document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();ok()}catch(e){}};
+    try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,old);return}}catch(e){}
+    old();
+  }
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  function show(p){
+    var old=document.getElementById("r991box");if(old)old.remove();
+    copy(p.body,null,""); /* 押した直後に本文はコピーしておく */
+    var link="sms:"+p.num+"?body="+encodeURIComponent(p.body);
+    var d=document.createElement("div");d.id="r991box";
+    d.style.cssText="position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px";
+    d.innerHTML='<div style="background:#fff;border-radius:14px;max-width:520px;width:100%;padding:18px 18px 14px;box-shadow:0 10px 40px rgba(0,0,0,.3);font-size:15px;line-height:1.6">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">PCからSMSを送る</b><button type="button" data-x style="font-size:14px">閉じる</button></div>'
+      +'<div style="margin-top:10px;color:#5a6a78;font-size:13px">宛先</div>'
+      +'<div style="display:flex;gap:8px;align-items:center"><span style="font-size:22px;font-weight:800;letter-spacing:.02em">'+esc(pretty(p.num))+'</span><button type="button" data-n style="margin-left:auto">番号をコピー</button></div>'
+      +'<div style="margin-top:10px;color:#5a6a78;font-size:13px">本文（コピー済み）</div>'
+      +'<textarea readonly style="width:100%;box-sizing:border-box;height:150px;font-size:14px">'+esc(p.body)+'</textarea>'
+      +'<button type="button" data-b style="width:100%;margin-top:6px">本文をもう一度コピー</button>'
+      +'<a href="'+esc(link)+'" target="_top" style="display:block;text-align:center;background:#0b66c3;color:#fff;font-weight:800;font-size:17px;text-decoration:none;padding:14px;border-radius:12px;margin-top:10px">スマートフォン連携で開く</a>'
+      +'<p style="font-size:13px;color:#5a6a78;margin:10px 0 0">開かないとき：スマートフォン連携の「新しいメッセージ」で番号を貼り付け、本文を貼り付けて送信してください。</p></div>';
+    d.addEventListener("click",function(e){var t=e.target;if(t===d||t.hasAttribute("data-x"))d.remove();else if(t.hasAttribute("data-n"))copy(pretty(p.num).replace(/-/g,""),t,"番号をコピー");else if(t.hasAttribute("data-b"))copy(p.body,t,"本文をもう一度コピー")});
+    document.body.appendChild(d);
+  }
+  window.r991Show=function(href){var p=parse(href);if(p){show(p);return true}return false};
+  /* 1) プログラムから押される sms: リンク */
+  var ac=HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click=function(){try{if(!this.closest||!this.closest("#r991box")){if(window.r991Show(this.getAttribute("href")))return}}catch(e){}return ac.apply(this,arguments)};
+  /* 2) 画面上の sms: リンクを押したとき */
+  document.addEventListener("click",function(e){try{var a=e.target&&e.target.closest&&e.target.closest('a[href^="sms:"]');if(!a||a.closest("#r991box"))return;if(window.r991Show(a.getAttribute("href"))){e.preventDefault();e.stopPropagation()}}catch(_){}},true);
+  /* 3) location.href で開く経路 */
+  if(typeof r615NavigateSms_==="function"){var nv=r615NavigateSms_;r615NavigateSms_=function(h){if(window.r991Show(h))return;return nv.apply(this,arguments)};try{if(window.__APP_LOGIC__)window.__APP_LOGIC__.r615NavigateSms_=r615NavigateSms_}catch(e){}}
+}catch(e){try{console.warn("r991",e)}catch(_){}}})();</script>
 </body></html>

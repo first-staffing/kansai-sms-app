@@ -768,7 +768,7 @@ return list.filter(c => {
 if (f.job && !(c.jobs || []).includes(f.job)) return false;
 if (a0 != null && c.age != null && c.age < a0) return false;
 if (a1 != null && c.age != null && c.age > a1) return false;
-if (f.when) { const t = Date.parse(c.at); const m = isNaN(t) ? 999 : (now - t) / (30.44 * 86400000); if (f.when === 'old' ? m <= 12 : m > Number(f.when)) return false; }
+if (f.when) { const t = Date.parse(c.at); const m = isNaN(t) ? 999 : (now - t) / (30.44 * 86400000); if (f.when === 'old' ? m <= 12 : f.when === 'gt6' ? m <= 6 : m > Number(f.when)) return false; }
 if (f.segs && f.segs.length && !f.segs.includes(c.seg)) return false;
 if (kw && !norm(c.name + ' ' + (c.memo || '') + ' ' + c.addr + ' ' + c.job).includes(kw)) return false;
 return true;
@@ -780,7 +780,7 @@ const f = st.flt; const on = fltOn(); const opt = (v, l, cur) => `<option value=
 return `<details ${on ? 'open' : ''}><summary>しぼり込み${on ? `（${n0}人 → ${n1}人）` : '（職種・年齢・応募時期・進み具合・キーワード）' + (n0 !== n1 ? '　' + n0 + '人 → ' + n1 + '人' : '')}</summary>
 <div class="row"><label>応募職種</label><select data-f="job">${opt('', 'すべて', f.job)}${opt('介護', '介護', f.job)}${opt('看護', '看護', f.job)}</select></div>
 <div class="row"><label>年齢</label><input type="number" data-f="ageMin" value="${esc(f.ageMin)}" style="width:60px"> 〜 <input type="number" data-f="ageMax" value="${esc(f.ageMax)}" style="width:60px"> 歳</div>
-<div class="row"><label>最後の応募</label><select data-f="when">${opt('', 'すべて', f.when)}${opt('3', '3か月以内', f.when)}${opt('6', '半年以内', f.when)}${opt('12', '1年以内', f.when)}${opt('old', '1年より前', f.when)}</select></div>
+<div class="row"><label>最後の応募</label><select data-f="when">${opt('', 'すべて', f.when)}${opt('3', '3か月以内', f.when)}${opt('6', '半年以内', f.when)}${opt('12', '1年以内', f.when)}${opt('gt6', '半年より前', f.when)}${opt('old', '1年より前', f.when)}</select></div>
 <div class="row" style="flex-wrap:wrap"><span style="flex-basis:100%">これまでの進み具合（選ばなければ全部）</span>${[2, 3, 4, 5, 6].map(sg => `<label style="flex:none"><input type="checkbox" data-fseg="${sg}" ${f.segs.includes(sg) ? 'checked' : ''}> ${SEG[sg].name}</label>`).join('')}</div>
 <div class="row"><input data-f="kw" value="${esc(f.kw)}" placeholder="キーワード（名前・メモ・タグ・住所）" style="flex:1"></div>
 <div class="row"><button data-a="fltclear">条件をリセット（年齢以外）</button><button data-a="csv">一覧をCSVで保存</button></div>

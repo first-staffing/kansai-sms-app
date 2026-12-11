@@ -1,5 +1,5 @@
 (async () => {
-const VER = '8.4';
+const VER = '8.5';
 const KEY = 'fsDig.v1';
 const LOGKEY = 'fsDig.log';
 if (!/duo\.arrove\.jp$/.test(location.hostname)) { alert('Arrove Duo の画面で押してください'); return; }
@@ -194,6 +194,23 @@ async function loadStatus(prog) {
 const c = window.__fsdigStatus6; if (c && Date.now() - c.t < 10 * 60000) return c.map;
 const staff = (await getAll('/staff.data', 'staffs', 'routes/staff._index', {}, 'スタッフ', prog)).all;
 const match = (await getAll('/matching.data', 'matchings', 'routes/matching._index', {}, 'マッチング', prog)).all;
+const map = statusMap(staff, match);
+window.__fsdigStatus6 = { t: Date.now(), map }; return map;
+}
+// 1人あて用：Duoの検索（電話番号）で、その人の応募・スタッフ・マッチングだけを読む
+async function quickPerson(ph, name) {
+const one = async (path, route, q) => { const r = await fetch(path + '?' + new URLSearchParams({ q, limit: '100', offset: '0' })); if (!r.ok) throw new Error('Duoの検索に失敗しました（' + r.status + '）'); return dec(await r.text())[route].data; };
+const phOf = x => P(x.appliedProfile?.phoneNumber?.value); const idOf = v => (v && v.applicationId) || v;
+const d1 = await one('/intake.data', 'routes/intake._index', ph);
+const apps = (d1.applications || []).filter(x => phOf(x) === ph);
+const clean = (name || '').replace(/【.*?】/g, '').replace(/^\*/, '').replace(/^[A-Za-z]+[_＿]/, '').replace(/\/.*$/, '').trim();
+if (clean && apps.length) { try { const d2 = await one('/intake.data', 'routes/intake._index', clean); const ids = new Set(apps.map(x => x.applicationId)); const sim = new Set(apps.flatMap(x => (x.similarApplicationIds || []).map(idOf))); for (const x of d2.applications || []) { if (ids.has(x.applicationId)) continue; if (sim.has(x.applicationId) || (x.similarApplicationIds || []).some(v => ids.has(idOf(v)))) { apps.push(x); ids.add(x.applicationId); } } } catch (e) {} }
+const phones = [...new Set(apps.map(phOf).filter(Boolean))]; if (!phones.includes(ph)) phones.push(ph);
+const staff = [], match = [];
+for (const p of phones.slice(0, 4)) { const s = await one('/staff.data', 'routes/staff._index', p); staff.push(...(s.staffs || []).filter(x => P(x.profile?.phoneNumber?.value) === p)); const m = await one('/matching.data', 'routes/matching._index', p); match.push(...(m.matchings || []).filter(x => P(x.staff?.profile?.phoneNumber?.value) === p || staff.some(y => y.staffId === x.staffId))); }
+return { apps, branch: new Map((d1.branches || []).map(b => [b.branchId, b.displayName])), stMap: statusMap(staff, match) };
+}
+function statusMap(staff, match) {
 const map = new Map(); const get = ph => { if (!map.has(ph)) map.set(ph, { retired: false, ended: false, done: false, top: null, start: '', has: {}, act: '', sst: '', fol: '', stags: [], smemo: '' }); return map.get(ph); };
 const stPh = new Map(staff.map(s => [s.staffId, P(s.profile?.phoneNumber?.value)]));
 for (const s of staff) { const ph = P(s.profile?.phoneNumber?.value); if (!ph) continue; const o = get(ph); if ((s.tags || []).some(t => (t.name || t) === '退職済み')) o.retired = true; if (s.followupStatus === '契約終了' || s.staffStatus === '契約終了') o.ended = true; o.sst = s.staffStatus || ''; o.fol = s.followupStatus || ''; o.stags.push(...(s.tags || []).map(t => t.name || t).filter(Boolean)); o.smemo += ' ' + (s.tagline || ''); }
@@ -207,7 +224,7 @@ if (!o.has[s] || o.has[s] < r.fixAt) o.has[s] = r.fixAt || '1';
 if (m.createdAt && m.createdAt > o.act) o.act = m.createdAt;
 const sd = m.coordinationInfo?.staffIntent?.availableStartDate; if (sd && sd.year) { const iso = `${sd.year}-${String(sd.month).padStart(2, '0')}-${String(sd.day || 1).padStart(2, '0')}`; if (iso > o.start) o.start = iso; }
 }
-window.__fsdigStatus6 = { t: Date.now(), map }; return map;
+return map;
 }
 function findSel() {
 const el = document.querySelector('tbody tr'); if (!el) return null;
@@ -468,7 +485,7 @@ if (a === 'selclear') { SELC.clear(); box.querySelectorAll('[data-cid]').forEach
 if (a === 'bundlerun') { const sel = CASES.filter(c => SELC.has(c.id)); if (!sel.length) return; window.__fsdigFreshNote = ''; await startRun({ cases: sel }); }
 if (a === 'bprep') await prepareBundle(Number(b.dataset.i), b);
 if (a === 'memoclear') { const bd = last && last.bundles && last.bundles[Number(b.dataset.i)]; const c = bd && bd.cases[Number(b.dataset.ci)]; if (c && !bd.token) { memoClearCase(c); renderBundles(); } }
-if (a === 'bmode') { if (last && last.bundles && last.bundles.some(x => x.prepared && queue.some(q => q.bundle === x && !q.done)) && !confirm('送る準備をした束があります。切り替えると準備をやり直します。よいですか？')) return; st.bundleMode = b.dataset.m; save(KEY, st); if (last && last.bundles) for (const x of last.bundles) { if (!queue.some(q => q.bundle === x && q.done)) x.prepared = false; } renderBundles(); }
+if (a === 'bmode') { if (last && last.bundles && last.bundles.some(x => x.prepared && queue.some(q => q.bundle === x && !q.done)) && !confirm('送る準備をした束があります。切り替えると準備をやり直します。よいですか？')) return; if (modeOverride) modeOverride = b.dataset.m; else { st.bundleMode = b.dataset.m; save(KEY, st); } if (last && last.bundles) for (const x of last.bundles) { if (!queue.some(q => q.bundle === x && q.done)) x.prepared = false; } renderBundles(); }
 if (a === 'bdrop') { const ph = b.dataset.ph; const bi = Number(b.dataset.i); const bd = last && last.bundles && last.bundles[bi]; if (bd) { bd.people = bd.people.filter(p => p.ph !== ph); st.ex = [...new Set([...st.ex, ph])]; save(KEY, st); $('[data-v=ex]').value = st.ex.join('\n'); $('[data-v=exn]').textContent = st.ex.length; renderBundles(); } }
 if (a === 'fltclear') { st.flt = { job: '', ageMin: st.flt.ageMin, ageMax: st.flt.ageMax, when: '', segs: [], kw: '' }; save(KEY, st); if (last) renderPick(); }
 if (a === 'csv') saveCsv();
@@ -507,7 +524,7 @@ var followUsed = false;
 async function takeFollow() { if (!FOLLOW || followUsed) return undefined; followUsed = true; save(FOLLOWKEY, null); try { CASES = await loadCases(); const cs = CASES.filter(c => FOLLOW.ids.includes(c.id)); if (cs.length) return { cases: cs, follow: FOLLOW }; } catch (e) {} return undefined; }
 async function run(b, hkPromise, pendN, auto, opts) {
 const morning = !!(opts && opts.morning);
-const follow = (opts && opts.follow) || null;
+const follow = (opts && opts.follow) || null; modeOverride = follow ? 'form' : null;
 let bundles = (opts && opts.cases && opts.cases.length) ? await makeBundles(opts.cases) : null;
 if (follow && bundles && bundles.length) { const all = bundles.flatMap(b => b.cases).slice(0, 10); const b0 = bundles[0]; const cities = [...new Set(all.map(c => c.city || cityOf(c.a)).filter(Boolean))]; const jobs = [...new Set(all.map(c => c.job === '看護' ? '看護' : '介護'))]; bundles = [Object.assign({}, b0, { cases: all, job: jobs[0], jobText: jobs.join('・'), cities, label: cities.slice(0, 2).join('・') + (cities.length > 2 ? 'ほか' : ''), radM: Infinity, people: [], follow: true, called: !!follow.called })]; }
 b.disabled = true; setStep(2); out.innerHTML = '<div class="bar"><i data-v="barv"></i></div><p class="muted" data-v="prog">準備中…</p>';
@@ -533,8 +550,9 @@ if (!g) throw new Error('中心の住所「' + (st.center || '（空）') + '」
 CENTER = { ...g, label: cityLabel(g.city) };
 delete st.cities['距離'];
 }
-const { apps, branch } = await loadApps(prog);
-const stMap = await loadStatus(prog);
+let apps, branch, stMap;
+if (follow) { prog('この人の応募だけを読み込み中…'); const q = await quickPerson(follow.ph, follow.name); apps = q.apps; branch = q.branch; stMap = q.stMap; }
+else { ({ apps, branch } = await loadApps(prog)); stMap = await loadStatus(prog); }
 prog('層分けと並べ替え中…');
 const { names: exN, phones: exP } = exSets();
 const NG = /NG|ＮＧ|人物懸念|懸念|追わない|譲渡|配信停止|連絡不要|拒否|出禁|クレーム|ブラック/;
@@ -812,15 +830,14 @@ function bundleLink(bd) { if (bd.url) return bd.url; if (apiOn()) return DPAGE +
 const bundleSrc = bd => 'd' + (AREA_CODE[bd.areaKey] || 'k') + (TEXTMODE() ? '7t' : '7b');
 if (typeof st.textTpl === 'string' && st.textTpl.includes('合言葉「{コード}」')) st.textTpl = st.textTpl.split('施設名は公式LINEでお伝えします。下を押すと合言葉「{コード}」が入った状態でLINEが開くので、そのまま送ってください↓\n{LINE}').join('施設名などの詳細は公式LINEでお伝えします。下を押してLINEからお気軽にどうぞ↓\n{LINE}');
 if (st.textTpl === 'お久しぶりです。{場所}で{職種}の求人が出ました。\n（ここに条件を書く。例：夜勤専従・1回◯円・月◯回〜）\n施設名はLINEでお伝えします。下のLINEで「{コード}」と送ってください↓\n{LINE}') st.textTpl = 'お久しぶりです。{場所}で{職種}の求人が出ました。\n（ここに条件を書く。例：夜勤専従・1回◯円・月◯回〜）\n施設名などの詳細は公式LINEでお伝えします。下を押してLINEからお気軽にどうぞ↓\n{LINE}';
-if (!st.lineUrl) st.lineUrl = 'https://lin.ee/sTzY5C5';
+if (!st.lineUrl || st.lineUrl === 'https://lin.ee/sTzY5C5') st.lineUrl = 'https://lin.ee/PwgY3Pz';
 if (st.lineId == null || st.lineId === '@287amogj') st.lineId = '@585hcxxz';
-if (st.lineUrl === 'https://lin.ee/PwgY3Pz') st.lineUrl = 'https://lin.ee/sTzY5C5';
 const lineLink = msg => { const id = (st.lineId || '').trim(); if (msg && /^@[\w.-]+$/.test(id)) return 'https://line.me/R/oaMessage/' + id + '/?' + encodeURIComponent(msg); return (st.lineUrl || '').trim(); };
 const LSHORT = 'https://first-staffing.github.io/kansai-sms-app/dig/l?c=';
 // 短いLINEリンク：市区町村コード（2つまで）＋職種（k=介護 n=看護）＋ほか(x)。開いた先のページが同じ文を組み立ててLINEを開く
 const lineShort = bd => { const seen = []; for (const c of bd.cases) { const lb = cityLabel(c.city || cityOf(c.a)); const code = MUNI[(c.pref || '') + lb]; if (!code) return null; if (!seen.some(x => x.code === code)) seen.push({ code, lb }); } if (!seen.length || (bd.job !== '介護' && bd.job !== '看護')) return null; const two = seen.slice(0, 2); return { names: two.map(x => x.lb).join('・') + (seen.length > 2 ? 'ほか' : ''), q: two.map(x => x.code).join('.') + (bd.job === '看護' ? 'n' : 'k') + (seen.length > 2 ? 'x' : '') }; };
 const lineMsg = bd => { const s = lineShort(bd); return (s ? s.names : bd.label) + 'の' + bd.job + 'の求人について聞きたいです'; };
-const bundleLine = bd => { const s = lineShort(bd); if (s && (st.lineId || '').trim() === '@585hcxxz') return LSHORT + s.q; return lineLink(lineMsg(bd)); };
+const bundleLine = bd => (st.lineUrl || '').trim() || lineLink(lineMsg(bd)); // 公式LINEの友だち追加URLをそのまま入れる
 const SHIFTS = ['早出', '日勤', '遅出', '夜勤'];
 const MEMOKEY = 'fsDig.caseMemo'; const MEMO_DAYS = 90;
 const caseMemo = (() => { const m = load(MEMOKEY, {}); const lim = Date.now() - MEMO_DAYS * 86400000; let ch = false; for (const k of Object.keys(m)) if (!m[k] || !(m[k].t >= lim)) { delete m[k]; ch = true; } if (ch) save(MEMOKEY, m); return m; })();
@@ -835,8 +852,10 @@ const caseShifts = c => Array.isArray(c.shifts) ? c.shifts : (c.shifts = shiftDe
 const caseConsult = c => typeof c.consult === 'boolean' ? c.consult : (c.consult = c.job !== '看護' && !/デイ|通所|クリニック|訪問|小規模/.test(c.svc || ''));
 const CONSULT_TEXT = '時間帯のご相談OK（固定勤務のご相談もできます）';
 const shiftLabel = list => { const all = [...new Set(list.flat())]; if (all.length === 1 && all[0] === '夜勤') return '夜勤専従の'; if (all.length === 1 && all[0] === '日勤') return '日勤のみの'; if (all.length && !all.includes('夜勤')) return '夜勤なしの'; return ''; };
-const TEXTMODE = () => st.bundleMode === 'text';
-const textDefault = bd => (st.textTpl || '').split('{場所}').join(bd.label).split('{職種}').join(bd.job).split('{件数}').join(String(bd.cases.length)).split('{コード}').join(bd.code).split('{LINE}').join(bundleLine(bd) || '（LINEのURLが未設定）');
+var modeOverride = null; // 1人あてのときだけ、保存してある送り方を変えずに切り替える
+const TEXTMODE = () => (modeOverride || st.bundleMode) === 'text';
+const FOLLOW_TEXT = '{場所}で{職種}の求人をご案内します。\n施設名などの詳細は公式LINEでお伝えします。下を押してLINEからお気軽にどうぞ↓\n{LINE}';
+const textDefault = bd => (bd.follow ? (bd.called ? '先ほどお電話しました。' : '') + FOLLOW_TEXT : (st.textTpl || '')).split('{場所}').join(bd.label).split('{職種}').join(bd.job).split('{件数}').join(String(bd.cases.length)).split('{コード}').join(bd.code).split('{LINE}').join(bundleLine(bd) || '（LINEのURLが未設定）');
 function bundleText(bd) {
 if (TEXTMODE()) { const body = (bd.customText != null ? bd.customText : textDefault(bd)).trim(); const stop = (st.textStop || '').trim(); return { text: '【ファーストスタッフィング】' + body + (stop ? '\n' + stop : ''), dropped: false }; }
 const names = bd.cases.map(c => (c.n || '').replace(/\s+/g, '')); const n = bd.cases.length; const url = bundleLink(bd);
@@ -853,12 +872,12 @@ queue = queue.filter(q => q.bundle && bundles.includes(q.bundle) && (q.done || q
 const tm = TEXTMODE(); const noLine = tm && !lineLink('');
 out.innerHTML = `${window.__fsdigFreshNote ? `<div class="ok" data-v="freshnote">${esc(window.__fsdigFreshNote)}</div>` : ''}${(window.__fsdigNoLoc || []).length ? `<div class="warn">場所が分からず束に入れられなかった案件：${window.__fsdigNoLoc.map(esc).join('、')}（住所を確認してください）</div>` : ''}<div class="ok"><b>案件 ${bundles.reduce((n, b) => n + b.cases.length, 0)}件 → ${bundles.length}つの束</b>。束の中心から${last.km}km以内に住み、応募職種が同じで、触ってはいけない人を外した結果：合計 <b>${total}</b>人。同じ人は一番近い束にだけ入れています。${tm || apiOn() ? '' : '<br><span style="color:#b42318">案件ページサーバーが未設定のため、リンクは求人一覧（市区町村×職種）になります。</span>'}</div>
 <div class="areas" style="grid-template-columns:1fr 1fr"><button data-a="bmode" data-m="form" class="${tm ? '' : 'on'}">フォームで送る（施設名つきページ）</button><button data-a="bmode" data-m="text" class="${tm ? 'on' : ''}">文面で送る（自由に書く・施設名はLINEで）</button></div>
-${tm ? `<p class="muted" style="margin:-4px 0 8px">夜勤専従などの細かい条件を自分の言葉で書けます。文字数の上限はありません（70文字ごとに1通分）。施設名は本文に出さず、公式LINEで聞いてもらいます。リンクを押すと「◯◯市の介護の求人について聞きたいです」が入った状態でトークが開くので、どの束から来たか分かります。</p>${noLine ? '<div class="warn">公式LINEのURLが未設定です。「条件を変える」→「詳しい設定」→「公式LINEのURL」に友だち追加のURLを入れてください（入れるまで送る準備はできません）。</div>' : ''}` : ''}
+${tm ? `<p class="muted" style="margin:-4px 0 8px">夜勤専従などの細かい条件を自分の言葉で書けます。文字数の上限はありません（70文字ごとに1通分）。施設名は本文に出さず、公式LINE（${esc((st.lineUrl || '').trim())}）で聞いてもらいます。</p>${noLine ? '<div class="warn">公式LINEのURLが未設定です。「条件を変える」→「詳しい設定」→「公式LINEのURL」に友だち追加のURLを入れてください（入れるまで送る準備はできません）。</div>' : ''}` : ''}
 ${fltHtml(bundles.reduce((n, b) => n + b.people.length, 0), bundles.reduce((n, b) => n + applyFlt(b.people).length, 0))}
 ${rows.map(({ bd, i, pool, picked, text, dropped }) => `<div class="q"><div class="row"><label><b>束${i + 1}：${esc(bd.label)}・${esc(bd.job)}</b>　案件${bd.cases.length}件</label><span class="muted">送る <b>${picked.length}</b>人</span></div>
 ${(() => { const ex = Object.entries(bd.ex || {}).sort((a, b) => b[1] - a[1]); const exN = ex.reduce((n, x) => n + x[1], 0); const inN = bd.people.length + exN; const fN = bd.people.length - pool.length; const capN = pool.length - picked.length; return `<div data-bcount="${i}" style="background:#f6f8fb;border-radius:8px;padding:6px 8px;margin:4px 0 6px;font-size:12px;line-height:1.7">範囲内 <b>${inN}</b>人 − 外した <b>${exN}</b>人 ＝ 候補 <b>${bd.people.length}</b>人${fN ? ` → しぼり込みで −${fN}人` : ''}${capN ? ` → 人数の上限（${esc(st.count)}人）で −${capN}人` : ''} → 送る <b>${picked.length}</b>人${ex.length ? `<br>外した理由：${ex.slice(0, 3).map(([k, v]) => esc(k) + ' ' + v + '人').join('、')}${ex.length > 3 ? ` <details style="display:inline"><summary style="display:inline;cursor:pointer;color:#1a56db">ほか${ex.length - 3}件</summary><br>${ex.slice(3).map(([k, v]) => esc(k) + ' ' + v + '人').join('、')}</details>` : ''}` : ''}${!inN ? '<br><span style="color:#b42318">この束の近くに住んでいる人がいません。「条件を変える」で距離を広げると増えます。</span>' : (!picked.length ? '<br><span style="color:#b42318">送れる人が残りませんでした。上の理由を確認してください。</span>' : '')}</div>`; })()}
 <div class="muted" style="margin:2px 0 6px">${bd.cases.map(c => esc(c.n) + '（' + esc(c.city || cityOf(c.a)) + '）').join('、')}</div>
-${tm ? `<div class="muted" style="margin:0 0 4px">LINEに「${esc(lineMsg(bd))}」と届いたら、この束の施設 → ${bd.cases.map(c => esc(c.n)).join('、')}</div><textarea data-btext="${i}" style="height:150px" ${bd.prepared ? 'readonly' : ''}>${esc(bd.customText != null ? bd.customText : textDefault(bd))}</textarea><p class="muted" style="margin:0 0 2px">先頭に【ファーストスタッフィング】、最後に「${esc((st.textStop || '').trim())}」が自動で付きます。</p>` : `<pre>${esc(text)}</pre><div class="muted" style="margin:6px 0 2px">フォームに出す勤務（案件ごと）。夜勤だけ＝「夜勤専従」、日勤だけ＝「日勤のみ」。「時間帯相談可」で「時間帯のご相談OK（固定勤務のご相談もできます）」。時給・勤務時間を入れるとその案件だけ書き換えます（時給が空なら決まり文句）</div>${bd.cases.map((c, ci) => `<div class="row" style="flex-wrap:wrap;gap:4px 10px;margin:2px 0"><span style="flex-basis:100%;font-size:12px"><b>${esc(c.n)}</b> <span class="muted">${esc(c.svc || '')}</span>${c.memoT ? ` <span data-memo="${i}|${ci}" style="color:#067647">前回（${memoDay(c.memoT)}）の入力を入れました</span>${bd.token ? '' : ` <button data-a="memoclear" data-i="${i}" data-ci="${ci}" style="padding:1px 6px;font-size:11px">消す</button>`}` : ''}</span>${SHIFTS.map(s => `<label style="flex:none"><input type="checkbox" data-shift="${i}|${ci}|${s}" ${caseShifts(c).includes(s) ? 'checked' : ''} ${bd.token ? 'disabled' : ''}> ${s}</label>`).join('')}<label style="flex:none"><input type="checkbox" data-consult="${i}|${ci}" ${caseConsult(c) ? 'checked' : ''} ${bd.token ? 'disabled' : ''}> 時間帯相談可</label><input data-cf="${i}|${ci}|salary" value="${esc(c.salaryIn || '')}" placeholder="時給（空なら決まり文句）例：1,600円〜" style="flex:1 1 45%;min-width:0" ${bd.token ? 'readonly' : ''}><input data-cf="${i}|${ci}|hours" value="${esc(c.hoursIn != null ? c.hoursIn : (c.hours || ''))}" placeholder="勤務時間 例：16:30〜翌9:30" style="flex:1 1 45%;min-width:0" ${bd.token ? 'readonly' : ''}></div>`).join('')}
+${tm ? `<textarea data-btext="${i}" style="height:150px" ${bd.prepared ? 'readonly' : ''}>${esc(bd.customText != null ? bd.customText : textDefault(bd))}</textarea><p class="muted" style="margin:0 0 2px">先頭に【ファーストスタッフィング】、最後に「${esc((st.textStop || '').trim())}」が自動で付きます。</p>` : `<pre>${esc(text)}</pre><div class="muted" style="margin:6px 0 2px">フォームに出す勤務（案件ごと）。夜勤だけ＝「夜勤専従」、日勤だけ＝「日勤のみ」。「時間帯相談可」で「時間帯のご相談OK（固定勤務のご相談もできます）」。時給・勤務時間を入れるとその案件だけ書き換えます（時給が空なら決まり文句）</div>${bd.cases.map((c, ci) => `<div class="row" style="flex-wrap:wrap;gap:4px 10px;margin:2px 0"><span style="flex-basis:100%;font-size:12px"><b>${esc(c.n)}</b> <span class="muted">${esc(c.svc || '')}</span>${c.memoT ? ` <span data-memo="${i}|${ci}" style="color:#067647">前回（${memoDay(c.memoT)}）の入力を入れました</span>${bd.token ? '' : ` <button data-a="memoclear" data-i="${i}" data-ci="${ci}" style="padding:1px 6px;font-size:11px">消す</button>`}` : ''}</span>${SHIFTS.map(s => `<label style="flex:none"><input type="checkbox" data-shift="${i}|${ci}|${s}" ${caseShifts(c).includes(s) ? 'checked' : ''} ${bd.token ? 'disabled' : ''}> ${s}</label>`).join('')}<label style="flex:none"><input type="checkbox" data-consult="${i}|${ci}" ${caseConsult(c) ? 'checked' : ''} ${bd.token ? 'disabled' : ''}> 時間帯相談可</label><input data-cf="${i}|${ci}|salary" value="${esc(c.salaryIn || '')}" placeholder="時給（空なら決まり文句）例：1,600円〜" style="flex:1 1 45%;min-width:0" ${bd.token ? 'readonly' : ''}><input data-cf="${i}|${ci}|hours" value="${esc(c.hoursIn != null ? c.hoursIn : (c.hours || ''))}" placeholder="勤務時間 例：16:30〜翌9:30" style="flex:1 1 45%;min-width:0" ${bd.token ? 'readonly' : ''}></div>`).join('')}
 <div class="muted" style="margin:6px 0 2px">フォームに出すひとこと（任意。例：1回25,000円／週2日からOK／ブランクOK）${bd.noteMemoT ? ` <span style="color:#067647">前回（${memoDay(bd.noteMemoT)}）の入力を入れました</span>` : ''}</div><textarea data-bnote="${i}" style="height:48px" ${bd.token ? 'readonly' : ''}>${esc(bd.note || '')}</textarea>`}<p class="muted" style="margin:2px 0 6px"><span data-blen="${i}">${text.length}文字・${Math.ceil(text.length / 70)}通分</span>${dropped ? '（施設名を入れると3通分になるため、本文からは外しました。ページには実名で出ます）' : ''}${!tm && bd.token ? '　案件ページ：作成済み' : ''}</p>
 <details><summary>送る人の一覧（${picked.length}人。✕で除外リストへ）</summary><div class="list"><table>${picked.map(r => `<tr><td>${r.seg}</td><td>${esc(r.name.replace(/\/.*/, ''))}${r.regs > 1 ? ` <span class="muted">登録${r.regs}件</span>` : ''}</td><td>${r.age != null ? r.age + '歳' : '年齢不明'}</td><td>${esc(cityOf(r.addr))} <span class="muted">${r.approx ? '約' : ''}${(r.dist / 1000).toFixed(1)}km</span></td><td>${esc(r.job)}</td><td class="num">${r.score}</td><td><button data-a="bdrop" data-i="${i}" data-ph="${esc(r.ph)}" title="除外リストに追加">✕</button></td></tr>`).join('') || '<tr><td>送る人がいません</td></tr>'}</table></div></details>
 <div class="row"><button class="pri" data-a="bprep" data-i="${i}" ${picked.length && !noLine ? '' : 'disabled'}>${bd.prepared ? '送信画面をもう一度開く' : tm ? '送る準備（この文面で送信画面を開く）' : '送る準備（案件ページを作って送信画面を開く）'}</button></div></div>`).join('')}
@@ -870,13 +889,13 @@ renderQueue();
 async function prepareBundle(i, btn) {
 const bd = last && last.bundles && last.bundles[i]; if (!bd) return;
 const picked = bd.picked || []; if (!picked.length) return;
-if (TEXTMODE()) { const body = (bd.customText != null ? bd.customText : textDefault(bd)); if (/（ここに条件を書く/.test(body)) { out.insertAdjacentHTML('afterbegin', '<div class="warn">文面の「（ここに条件を書く…）」の行を、実際の条件に書き換えてから押してください。</div>'); return; } if (!lineLink('')) return; }
+if (TEXTMODE()) { const body = (bd.customText != null ? bd.customText : textDefault(bd)); if (/（ここに条件を書く/.test(body)) { box.querySelectorAll('[data-v=prepwarn]').forEach(x => x.remove()); (btn.closest('.row') || btn).insertAdjacentHTML('beforebegin', '<div class="warn" data-v="prepwarn">文面の「（ここに条件を書く…）」の行を、実際の条件に書き換えてから押してください。</div>'); return; } if (!lineLink('')) return; }
 if (!TEXTMODE() && !bd.token && apiOn()) {
 btn.disabled = true; btn.textContent = '案件ページを作っています…';
 try { const d = await api({ action: 'digCreateBundle', sender_email: (st.sender || '').trim(), job: bd.job, label: bd.label, cases: bd.cases.map(c => ({ id: c.id, n: c.n, pref: c.pref, city: c.city || cityOf(c.a), job: c.job, svc: c.svc || '', st: c.stn || '', shifts: caseShifts(c), shift: c.shiftTouched ? (shiftLabel([caseShifts(c)]).replace(/の$/, '') || caseShifts(c).join('・')) : '', consult: caseConsult(c), consult_text: caseConsult(c) ? CONSULT_TEXT : '', salary: (c.salaryIn || '').trim(), hours: (c.hoursIn != null ? c.hoursIn : (c.hours || '')).trim() })), note: (bd.note || '').trim(), src: bundleSrc(bd) }, true); bd.token = d.token; bd.url = d.url || (DPAGE + d.token); }
 catch (er) { btn.disabled = false; btn.textContent = '送る準備（案件ページを作って送信画面を開く）'; out.insertAdjacentHTML('afterbegin', `<div class="warn">案件ページを作れませんでした：${esc(er.message)}<br>もう一度押すか、上の「文面で送る」に切り替えれば今すぐ送れます。</div>`); return; }
 }
-const { text } = bundleText(bd); bd.text = text; bd.prepared = true; bd.sentMode = st.bundleMode;
+const { text } = bundleText(bd); bd.text = text; bd.prepared = true; bd.sentMode = modeOverride || st.bundleMode;
 const B = Math.max(1, Math.min(1000, Number(st.batch) || 300)); const parts = Math.ceil(picked.length / B);
 const existing = queue.filter(q => q.bundle === bd && !q.done);
 if (!existing.length) for (let k = 0; k < parts; k++) queue.push({ seg: 7, ab: 'b', src: bundleSrc(bd), text, people: picked.slice(k * B, (k + 1) * B), done: false, label: '束' + (i + 1) + '：' + bd.label + '・' + bd.job + (TEXTMODE() ? '（文面）' : ''), part: parts > 1 ? `（${k + 1}／${parts}回目）` : '', bundle: bd });

@@ -17949,29 +17949,18 @@ body.r800list.r800fold #app .r614filterBottom{padding-top:10px;padding-bottom:10
   }
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   function show(p){
-    var old=document.getElementById("r991box");if(old)old.remove();
-    copy(p.body,null,""); /* 押した直後に本文はコピーしておく */
-    var link="sms:"+p.num+"?body="+encodeURIComponent(p.body);
-    var d=document.createElement("div");d.id="r991box";
-    d.style.cssText="position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px";
-    d.innerHTML='<div style="background:#fff;border-radius:14px;max-width:520px;width:100%;padding:18px 18px 14px;box-shadow:0 10px 40px rgba(0,0,0,.3);font-size:15px;line-height:1.6">'
-      +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">PCからSMSを送る</b><button type="button" data-x style="font-size:14px">閉じる</button></div>'
-      +'<div style="margin-top:10px;color:#5a6a78;font-size:13px">宛先</div>'
-      +'<div style="display:flex;gap:8px;align-items:center"><span style="font-size:22px;font-weight:800;letter-spacing:.02em">'+esc(pretty(p.num))+'</span><button type="button" data-n style="margin-left:auto">番号をコピー</button></div>'
-      +'<div style="margin-top:10px;color:#5a6a78;font-size:13px">本文（コピー済み）</div>'
-      +'<textarea readonly style="width:100%;box-sizing:border-box;height:150px;font-size:14px">'+esc(p.body)+'</textarea>'
-      +'<button type="button" data-b style="width:100%;margin-top:6px">本文をもう一度コピー</button>'
-      +'<a href="'+esc(link)+'" target="_top" style="display:block;text-align:center;background:#0b66c3;color:#fff;font-weight:800;font-size:17px;text-decoration:none;padding:14px;border-radius:12px;margin-top:10px">スマートフォン連携で開く</a>'
-      +'<p style="font-size:13px;color:#5a6a78;margin:10px 0 0">開かないとき：スマートフォン連携の「新しいメッセージ」で番号を貼り付け、本文を貼り付けて送信してください。</p></div>';
-    d.addEventListener("click",function(e){var t=e.target;if(t===d||t.hasAttribute("data-x"))d.remove();else if(t.hasAttribute("data-n"))copy(pretty(p.num).replace(/-/g,""),t,"番号をコピー");else if(t.hasAttribute("data-b"))copy(p.body,t,"本文をもう一度コピー")});
-    document.body.appendChild(d);
+    /* 画面は出さない (2026-12-11 ユーザー指示「この画面出さんでいいよ」): 本文をコピーして、そのままスマートフォン連携を開く */
+    copy(p.body,null,"");
+    var an=document.createElement("a");an.href="sms:"+p.num+"?body="+encodeURIComponent(p.body);an.target="_top";an.setAttribute("data-r991","1");an.style.display="none";
+    document.body.appendChild(an);ac.call(an);setTimeout(function(){try{an.remove()}catch(e){}},2000);
+    try{if(typeof showToast==="function")showToast("本文をコピーしました。開かないときはスマートフォン連携に貼り付けてください")}catch(e){}
   }
   window.r991Show=function(href){var p=parse(href);if(p){show(p);return true}return false};
   /* 1) プログラムから押される sms: リンク */
   var ac=HTMLAnchorElement.prototype.click;
-  HTMLAnchorElement.prototype.click=function(){try{if(!this.closest||!this.closest("#r991box")){if(window.r991Show(this.getAttribute("href")))return}}catch(e){}return ac.apply(this,arguments)};
+  HTMLAnchorElement.prototype.click=function(){try{if(!this.hasAttribute("data-r991")){if(window.r991Show(this.getAttribute("href")))return}}catch(e){}return ac.apply(this,arguments)};
   /* 2) 画面上の sms: リンクを押したとき */
-  document.addEventListener("click",function(e){try{var a=e.target&&e.target.closest&&e.target.closest('a[href^="sms:"]');if(!a||a.closest("#r991box"))return;if(window.r991Show(a.getAttribute("href"))){e.preventDefault();e.stopPropagation()}}catch(_){}},true);
+  document.addEventListener("click",function(e){try{var a=e.target&&e.target.closest&&e.target.closest('a[href^="sms:"]');if(!a||a.hasAttribute("data-r991"))return;if(window.r991Show(a.getAttribute("href"))){e.preventDefault();e.stopPropagation()}}catch(_){}},true);
   /* 3) location.href で開く経路 */
   if(typeof r615NavigateSms_==="function"){var nv=r615NavigateSms_;r615NavigateSms_=function(h){if(window.r991Show(h))return;return nv.apply(this,arguments)};try{if(window.__APP_LOGIC__)window.__APP_LOGIC__.r615NavigateSms_=r615NavigateSms_}catch(e){}}
 }catch(e){try{console.warn("r991",e)}catch(_){}}})();</script>

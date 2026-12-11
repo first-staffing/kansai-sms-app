@@ -187,19 +187,10 @@
         var body = String(r.json.body || "");
         el("openSms").setAttribute("href", "sms:" + num + "?body=" + encodeURIComponent(body));
         el("openSms").textContent = "スマートフォン連携で開く";
-        var nb = document.createElement("button");
-        nb.className = "sub"; nb.type = "button"; nb.textContent = "番号をコピー";
-        nb.addEventListener("click", function(){
-          var t = String(num).replace(/^\+81/, "0");
-          var ok = function(){ nb.textContent = "コピーしました"; setTimeout(function(){ nb.textContent = "番号をコピー"; }, 2000); };
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, ok); else ok();
-        });
-        el("copyBody").parentNode.insertBefore(nb, el("copyBody"));
-        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(body).then(function(){ el("copyBody").textContent = "本文をコピー（コピー済み）"; }, function(){}); } catch(e) {}
-        var nt = document.querySelector("#main .note");
-        if (nt) nt.textContent = "本文はコピー済みです。「スマートフォン連携で開く」で開かないときは、スマートフォン連携の「新しいメッセージ」で番号と本文を貼り付けて送信してください。";
-        el("loading").classList.add("hidden");
-        el("main").classList.remove("hidden");
+        // 画面は出さずに、本文をコピーしてそのまま開く (2026-12-11)
+        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(body); } catch(e) {}
+        try { location.href = "sms:" + num + "?body=" + encodeURIComponent(body); } catch(e) {}
+        setTimeout(function(){ el("loading").classList.add("hidden"); el("main").classList.remove("hidden"); }, 1500);
         return;
       }
       // 確認画面は出さずに、そのままメッセージ作成画面を開く。

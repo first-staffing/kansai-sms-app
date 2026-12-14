@@ -770,7 +770,7 @@ function viewList(){if(!window._smsSegFilter){try{const sh=JSON.parse(sessionSto
  if(state.mode==="special")body=specialView(list);
  else if(state.mode==="reverse")body=reverseView(list);
  else if(state.mode==="dig")body=digView(list);
- else body=`<p class="small"><span id="listTotal">絞込 ${list.length}件</span>／表示 ${slice.length}件／送信済み ${areaSummary(state.area).loading?"読み込み中…":areaSummary(state.area).sent+"名"}（${F.sortOld?"応募日の古い順":"応募日新しい順"}・20件ずつ追加）</p>`+slice.map(a=>cardHtml(a)).join("")+(list.length>state.visible?`<button class="primary" style="width:100%" onclick="state.visible+=20;route()">さらに20件表示</button>`:"")+(list.length===0?`<div class="card">0件です。理由: 現在の絞り込み条件に一致しません。<button onclick="clearF()">条件を全クリア</button></div>`:"");
+ else body=`<p class="small"><span id="listTotal">絞込 ${list.length}件</span>／表示 ${slice.length}件／送信済み ${areaSummary(state.area).loading?"読み込み中…":areaSummary(state.area).sent+"名"}（${F.sortOld?"応募日の古い順":"応募日新しい順"}・20件ずつ追加）</p>`+slice.map(a=>cardHtml(a)).join("")+(list.length>state.visible?`<button class="primary" style="width:100%" onclick="state.visible+=20;route()">さらに20件表示</button>`:"")+(list.length===0&&window._r977Wait?`<div class="card">電話番号で探しています…（10秒ほどかかることがあります。0件と出てもそのままお待ちください）</div>`:"")+(list.length===0&&!window._r977Wait?`<div class="card">0件です。理由: 現在の絞り込み条件に一致しません。<button onclick="clearF()">条件を全クリア</button></div>`:"");
  $("#app").innerHTML=`<h2 class="oldH">応募者SMS一覧・関西</h2><p class="dbCountLine">関西全体のDB ${areaSummary(state.area).loading?"読み込み中…":areaSummary(state.area).total+"名"} ／ SMS送信対象 ${areaSummary(state.area).loading?"読み込み中…":areaSummary(state.area).smsTarget+"名"}</p><div class="tabs" role="group" aria-label="モード">${MODES.filter(([k])=>k!=="reverse").map(([k,v])=>`<button aria-pressed="${state.mode===k}" onclick="state.mode='${k}';state.visible=20;route()">${v}</button>`).join("")}<a class="btn" href="#/mail">Gmail配信</a></div><a class="bigNavBtn" href="#/list" onclick="state.mode='reverse';state.visible=20;route()">案件から近くの求職者を探す</a>`+(window._smsSegFilter?`<div class="notice">掘り起こしから引き継ぎ: セグメント「${esc(window._smsSegFilter)}」で絞り込み中 <button onclick="window._smsSegFilter='';try{sessionStorage.removeItem('smsHandoff')}catch(e){};route()">解除</button></div>`:"")+filterBar(list)+body}
 function cardHtml(a){const age=ageOf(a.birth_date);let extra="";
  if(state.mode==="first"){const tpl=smsModes.find(m=>m.id===smsModeId)||smsModes[0];const full=personalize(tpl.body,a).replace("{不足ヒヤリング}",missingHearing(a));try{rememberSmsBody(a.id,full,[])}catch(e){}extra=`<div class="flex" style="margin-top:8px">${isOptoutForSms(a)?optoutSmsBadge(a):`<a class="btn primary" href="${smsLink(a.phone,full,(tpl.id==="registration_compact"?"first_compact":"first"))}">SMS作成を開く（端末の作成画面）</a>`}<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" ${a.sms_sent?"checked":""} ${isOptoutForSms(a)?"disabled":""} onchange="markSms('${a.id}',this.checked)">送信済み（明示操作で記録）</label></div><p class="small">リンクを開いただけでは送信済みになりません。本文は「SMS作成を開く」から端末の作成画面で確認できます。</p>`}
@@ -17424,6 +17424,7 @@ body.r800list.r800fold #app .r614filterBottom{padding-top:10px;padding-bottom:10
     var fc=filteredCompute;
     filteredCompute=function(){
       var d=null;try{if(typeof F!=="undefined"&&F.q)d=r977PhoneQ(F.q)}catch(e){}
+      window._r977Wait="";
       if(!d)return fc.apply(this,arguments);
       var q=F.q,list;F.q="";
       try{list=fc.apply(this,arguments)}finally{F.q=q}
@@ -17431,7 +17432,7 @@ body.r800list.r800fold #app .r614filterBottom{padding-top:10px;padding-bottom:10
       var server=false;try{server=!!(window._r6ServerMode&&typeof apiCall==="function"&&CONFIG.API_URL)}catch(e){}
       if(!server)return list.filter(function(a){return String(a&&a.phone||"").replace(/\D/g,"").indexOf(d)>=0});
       var h=lookup(d);
-      if(!h.ids)return [];
+      if(!h.ids){window._r977Wait=d;return [];}
       return list.filter(function(a){var id=a&&(a.id||a.applicant_id);return !!h.ids[id]||String(a&&a.phone||"").replace(/\D/g,"").indexOf(d)>=0});
     };
   }

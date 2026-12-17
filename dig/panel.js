@@ -127,18 +127,19 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const srState = async () => { try { return SR && SR.available ? await SR.available({ langs: ['ja-JP'], processLocally: true }) : 'unavailable'; } catch (e) { return 'unavailable'; } };
 const aiState = async () => { try { return typeof LanguageModel === 'undefined' ? 'unavailable' : await LanguageModel.availability(LMO); } catch (e) { return 'unavailable'; } };
 const WORDS = ['特養', '老健', 'サ高住', 'グループホーム', 'デイサービス', '有料老人ホーム', '介護福祉士', '実務者研修', '初任者研修', '准看護師', '夜勤専従', '早番', '遅番', '日勤', '派遣', '職場見学', '時給'];
-function addLine(who, t) { t = t.trim(); if (!t) return; const l = S.text.split('\n'); const last = l[l.length - 1] || ''; const tag = who ? who + '：' : ''; if (tag && last.startsWith(tag) && last.length < 120 && S.lastWho === who) S.text += ' ' + t; else S.text += (S.text ? '\n' : '') + tag + t; S.lastWho = who; keep(); drawTx(); }
+const tidy = t => t.replace(/\s+(?=[^\x00-\x7F])|(?<=[^\x00-\x7F])\s+/g, '').trim();
+const whoNow = () => { const e = S.en || {}; const a = e['自分'] || 0, b = e['相手'] || 0; S.en = {}; if (S.mode !== 'mix') return ''; return a > b * 1.3 ? '自分' : b > a * 1.3 ? '相手' : S.lastWho || ''; };
+function addLine(who, t) { t = tidy(t); if (!t) return; const l = S.text.split('\n'); const last = l[l.length - 1] || ''; const tag = who ? who + '：' : ''; if (tag && last.startsWith(tag) && last.length < 120 && S.lastWho === who) S.text += ' ' + t; else S.text += (S.text ? '\n' : '') + tag + t; S.lastWho = who; keep(); drawTx(); }
 function rec(track, who) {
 const o = { who, track, stop: false, ab: [], last: Date.now(), phr: true, fails: 0 };
 o.go = () => { if (o.stop) return; const r = new SR(); o.r = r; r.lang = 'ja-JP'; r.continuous = true; r.interimResults = true; r.processLocally = true; // 外に送らない
 if (o.phr) try { if (window.SpeechRecognitionPhrase && 'phrases' in r) r.phrases = WORDS.map(x => new SpeechRecognitionPhrase(x, 3)); } catch (e) {}
-r.onresult = e => { o.last = Date.now(); o.hot = 0; o.fails = 0; let iv = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) addLine(who, x[0].transcript); else iv += x[0].transcript; } S.live[who] = iv; drawTx(); };
-r.onerror = e => { if (e.error === 'phrases-not-supported') { o.phr = false; return; } if (e.error === 'aborted' && !o.stop) { o.ab.push(Date.now()); o.ab = o.ab.filter(t => Date.now() - t < 15000); if (o.ab.length >= 3 && S.mode === 'dual') toMix(); return; } if (['not-allowed', 'service-not-allowed', 'language-not-supported', 'audio-capture'].includes(e.error)) { o.fails += 3; } else if (e.error !== 'no-speech') o.fails++; if (o.fails >= 6 && !o.stop) { o.stop = true; say('音声認識が止まりました（' + e.error + '）。「終了してまとめる」で、ここまでの分をまとめられます。', true); } };
-r.onend = () => { if (S.live[who]) { const v = S.live[who]; S.live[who] = ''; addLine(who, v); } if (!o.stop) setTimeout(o.go, 250 + o.fails * 700); };
+r.onresult = e => { o.last = Date.now(); o.loud = 0; o.fails = 0; let iv = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const x = e.results[i]; if (x.isFinal) addLine(whoNow(), x[0].transcript); else iv += x[0].transcript; } S.live[who] = tidy(iv); drawTx(); };
+r.onerror = e => { if (e.error === 'phrases-not-supported') { o.phr = false; return; } if (e.error === 'aborted' && !o.stop) return; if (['not-allowed', 'service-not-allowed', 'language-not-supported', 'audio-capture'].includes(e.error)) { o.fails += 3; } else if (e.error !== 'no-speech') o.fails++; if (o.fails >= 6 && !o.stop) { o.stop = true; say('音声認識が止まりました（' + e.error + '）。「終了してまとめる」で、ここまでの分をまとめられます。', true); } };
+r.onend = () => { if (S.live[who]) { const v = S.live[who]; S.live[who] = ''; addLine(whoNow(), v); } if (!o.stop) setTimeout(o.go, 250 + o.fails * 700); };
 try { r.start(track); } catch (e) { o.fails++; if (o.fails < 6) setTimeout(o.go, 800); else { o.stop = true; say('音声認識を始められませんでした：' + e.message, true); } } };
 o.go(); return o;
 }
-function toMix() { if (S.mode !== 'dual' || !S.on) return; S.mode = 'mix'; S.recs.forEach(o => { o.stop = true; try { o.r.stop(); } catch (e) {} }); setTimeout(() => { if (S.on) { S.recs = [rec(S.streams.mix.stream.getAudioTracks()[0], '')]; say('自分と相手の声を分けられなかったため、1本にまとめて聞き取っています。'); } }, 700); }
 async function prep() {
 const b = $('[data-h=prep]'); if (b) { b.disabled = true; b.textContent = '準備しています…（数分かかることがあります）'; }
 const jobs = []; // どちらもボタンを押した直後に呼ぶ必要がある
@@ -161,8 +162,9 @@ mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: tru
 const ctx = new AudioContext(); await ctx.resume().catch(() => {}); const mix = ctx.createMediaStreamDestination(); const an = {};
 for (const [w, st] of [['自分', mic], ['相手', sys]]) if (st) { const src = ctx.createMediaStreamSource(st); src.connect(mix); const a = ctx.createAnalyser(); a.fftSize = 1024; src.connect(a); an[w] = a; }
 const s = S.streams = { mic, sys, ctx, mix }; const buf = new Float32Array(1024);
-s.iv = setInterval(() => { for (const w in an) { an[w].getFloatTimeDomainData(buf); let x = 0; for (const v of buf) x += v * v; const l = Math.sqrt(x / buf.length); S.lv[w] = l; const e = $(`[data-lv="${w}"]`); if (e) e.style.width = Math.min(100, Math.round(l * 500)) + '%'; const r = S.recs.find(o => o.who === w); if (S.on && r && S.mode === 'dual') { if (l > 0.012) r.hot = (r.hot || 0) + 0.25; if (r.hot > 12 && Date.now() - r.last > 30000) toMix(); } if (S.on && l > 0.004) (S.heard = S.heard || {})[w] = true; }
-if (S.on) { const e = $('[data-h=clk]'); const t = Math.floor((Date.now() - S.t0) / 1000); if (e) e.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; if (t === 25 && S.other && !S.heard?.['相手'] && !S.warned) { S.warned = true; say('相手の声がまだ届いていません。Zoomのスピーカーが、パソコンのいつもの音の出口と同じか確かめてください。', true); } } }, 250);
+s.iv = setInterval(() => { for (const w in an) { an[w].getFloatTimeDomainData(buf); let x = 0; for (const v of buf) x += v * v; const l = Math.sqrt(x / buf.length); S.lv[w] = l; const e = $(`[data-lv="${w}"]`); if (e) e.style.width = Math.min(100, Math.round(l * 500)) + '%'; if (S.on && l > 0.008) { (S.en = S.en || {})[w] = (S.en[w] || 0) + l * l; (S.heard = S.heard || {})[w] = true; } }
+if (S.on) { const e = $('[data-h=clk]'); const t = Math.floor((Date.now() - S.t0) / 1000); if (e) e.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; { const r0 = S.recs[0]; if (r0 && !r0.stop && (S.lv['自分'] > 0.02 || S.lv['相手'] > 0.02)) r0.loud = (r0.loud || 0) + 1; if (r0 && r0.loud > 80 && Date.now() - r0.last > 40000 && !S.warned2) { S.warned2 = true; say('声は入っていますが、文字になっていません。いったん「終了してまとめる」を押して、もう一度始めてください。', true); } }
+if (t === 25 && S.other && !S.heard?.['相手'] && !S.warned) { S.warned = true; say('相手の声がまだ届いていません。Zoomのスピーカーが、パソコンのいつもの音の出口と同じか確かめてください。', true); } } }, 250);
 [mic, sys].forEach(x => x && x.getAudioTracks()[0].addEventListener('ended', () => { if (S.streams === s) { if (S.on) { say('音声の共有が止まりました。ここまでの分をまとめます。', true); stop(); } closeStreams(); } }));
 }
 async function start() {
@@ -170,8 +172,8 @@ const nm = nameOf(); if (!hearPage()) { say('求職者のページを開いて�
 if ((S.text.trim() || toText()) && !S.askedClear && nkey(S.name) !== nkey(nm)) { S.askedClear = true; say(`${S.name}さんのメモが残っています。消して${nm}さんで始めるなら、もう一度「開始」を押してください。`, true); return; }
 if (nkey(S.name) !== nkey(nm)) clear(); S.askedClear = false; S.name = nm;
 try { await openStreams(); } catch (e) { say(e.message, true); return; }
-S.on = true; S.t0 = Date.now(); S.step = 'rec'; S.heard = {}; S.warned = false; S.msg = ''; S.live = {}; S.lastWho = null;
-if (S.streams.sys) { S.mode = 'dual'; S.recs = [rec(S.streams.mic.getAudioTracks()[0], '自分'), rec(S.streams.sys.getAudioTracks()[0], '相手')]; } else { S.mode = 'mic'; S.recs = [rec(S.streams.mic.getAudioTracks()[0], '')]; }
+S.on = true; S.t0 = Date.now(); S.step = 'rec'; S.heard = {}; S.warned = false; S.warned2 = false; S.msg = ''; S.live = {}; S.lastWho = null;
+S.en = {}; if (S.streams.sys) { S.mode = 'mix'; S.recs = [rec(S.streams.mix.stream.getAudioTracks()[0], '')]; } else { S.mode = 'mic'; S.recs = [rec(S.streams.mic.getAudioTracks()[0], '')]; }
 try { const ch = []; const mr = S.mr = new MediaRecorder(S.streams.mix.stream, { audioBitsPerSecond: 32000 }); mr.ondataavailable = e => e.data.size && ch.push(e.data); mr.onstop = () => { if (S.url) URL.revokeObjectURL(S.url); S.url = URL.createObjectURL(new Blob(ch, { type: mr.mimeType })); draw(); }; mr.start(5000); } catch (e) { S.mr = null; }
 draw();
 }

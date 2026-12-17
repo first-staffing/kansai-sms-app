@@ -1,5 +1,5 @@
 (async () => {
-const VER = '10.0';
+const VER = '10.1';
 const KEY = 'fsDig.v1';
 const LOGKEY = 'fsDig.log';
 if (!/duo\.arrove\.jp$/.test(location.hostname)) { alert('Arrove Duo の画面で押してください'); return; }
@@ -743,6 +743,7 @@ const act = e.target.closest('[data-a]'); const a = act && act.dataset.a;
 if (a === 'seldrop') { SELC.delete(act.dataset.id); const cb = [...box.querySelectorAll('[data-cid]')].find(x => x.dataset.cid === act.dataset.id); if (cb) cb.checked = false; if (CF.only) { const t = $('[data-v=caselist]'); if (t) t.innerHTML = caseRows(); } selInfo(); return; }
 if (a === 'selall') { const list = CASES.filter(caseMatch); const msg = $('[data-v=selmsg]'); if (list.length > 40) { if (msg) msg.textContent = `いま${list.length}件あります。まとめて選べるのは40件までなので、もう少ししぼってから押してください。`; return; } if (msg) msg.textContent = ''; list.forEach(c => SELC.add(c.id)); const t = $('[data-v=caselist]'); if (t) t.innerHTML = caseRows(); selInfo(); return; }
 if (a === 'cfreset') { CF.q = ''; CF.only = false; CF.day = ''; const q = $('[data-v=caseq]'); if (q) q.value = ''; const fr = $('[data-v=casefresh]'); if (fr) fr.checked = false; const f = $('[data-v=casefrom]'), t = $('[data-v=caseto]'), j = $('[data-v=casejob]'), p = $('[data-v=casepref]'); if (f) f.value = ''; if (t) t.value = ''; if (j) j.value = ''; if (p) { p.value = ''; fire(p); } caseUI(); return; }
+if (a === 'countmax') { st.count = 1000; save(KEY, st); const ci = $('[data-k=count]'); if (ci) ci.value = 1000; if (last) renderPick(); return; }
 if (a === 'selclear' || a === 'casedetail') { setTimeout(caseUI, 0); return; }
 const tr = e.target.closest('tr[data-crow]'); if (tr && !e.target.closest('button,input,a')) { const cb = tr.querySelector('[data-cid]'); if (cb) { cb.checked = !cb.checked; fire(cb); } } });
 box.addEventListener('change', e => { const v = e.target.dataset.v; if (e.target.dataset.cid !== undefined || /^case(job|pref|fresh|from|to)$/.test(v || '')) { if (v === 'casefrom' || v === 'caseto') { const f = $('[data-v=casefrom]'), t = $('[data-v=caseto]'); if (!(f && t && !t.value && [0, 1, 3, 7].some(n => f.value === cfDay(n) && CF.day === String(n)))) CF.day = (f && !f.value && t && !t.value) ? '' : 'x'; } setTimeout(caseUI, 0); } });
@@ -1072,6 +1073,7 @@ ${HASH.tel ? `<label style="display:block;margin:0 0 6px"><input type="checkbox"
 <p class="muted" style="margin:-2px 0 8px">送信は${queue.length}回${queue.length > 1 && st.one ? `（${st.batch}人ずつ。上から順に「送った（次を開く）」で進みます）` : ''}。料金の目安：約${queue.reduce((n, q) => n + q.people.length * Math.ceil((q.text || '').length / 70), 0)}通分。${(() => { const n = cand.filter(c => c.regs > 1).length; return n ? `再登録などで登録が複数ある人が${n}人います。1人にまとめて、送るのは1通だけです。` : ''; })()}${last.rad && last.noLoc ? `住所が市区町村まで分からず、距離を出せなかった人が関西全体で${last.noLoc}人います（対象外）。` : ''}</p>
 ${fltHtml(pool0.length, pool.length)}
 ${cityHtml}
+${pool.length > picked.length ? `<div class="warn">候補は <b>${pool.length}人</b> いますが、今回送るのは <b>${picked.length}人</b> です（「送る人数」が${N}人のため${N >= 1000 ? '。1回の上限は1000人で、休眠の層は全体の2割までです' : ''}）。${N < 1000 ? `<div class="row" style="margin:6px 0 0"><button class="pri" data-a="countmax">${Math.min(1000, pool.length)}人まで増やす</button></div>` : '残りは次の回で送れます。'}</div>` : ''}
 <table><tr><th>層</th><th class="num">候補</th><th class="num">今回</th></tr>${[1, 2, 3, 4, 5, 6].map(sg => `<tr><td>${sg}. ${SEG[sg].name}</td><td class="num">${segCount[sg] || 0}</td><td class="num">${picked.filter(p => p.seg === sg).length}</td></tr>`).join('')}</table>
 <details open><summary>外した人の内訳（この人たちには送りません）</summary><table>${Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v}人</td></tr>`).join('')}</table></details>
 <details><summary>送る人の一覧（✕で除外リストへ）</summary><div class="list"><table>${picked.map(r => `<tr><td>${r.seg}</td><td>${esc(r.name.replace(/\/.*/, ''))}${r.regs > 1 ? ` <span class="muted">登録${r.regs}件</span>` : ''}</td><td>${r.age != null ? r.age + "歳" : "年齢不明"}</td><td>${esc(cityOf(r.addr))}${r.dist != null ? ` <span class="muted">${r.approx ? '約' : ''}${(r.dist / 1000).toFixed(1)}km</span>` : ''}</td><td>${esc(r.job)}</td><td class="num">${r.score}</td><td><button data-a="addex" data-ph="${esc(r.ph)}" title="除外リストに追加">✕</button></td></tr>`).join('')}</table></div><p class="muted">左から 層・名前・年齢・住所（市区町村）・応募職種・優先度</p></details>

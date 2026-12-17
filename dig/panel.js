@@ -99,8 +99,8 @@ const toText = () => { const a = ROWS.filter(r => (S.rows[r[0]] || '').trim()).m
 const transcript = () => S.text;
 const pack = s => N(s).replace(/[\s、。・,.「」（）()]/g, '');
 function grounded(v, src) { const p = pack(v), t = pack(src); if ((p.match(/\d+/g) || []).some(n => !t.includes(n))) return false; const ws = v.normalize('NFKC').match(/[一-龠]{2,}|[ァ-ヴー]{3,}/g) || []; if (!ws.length) return true; return ws.filter(x => t.includes(x) || t.includes(x.slice(0, 2))).length / ws.length >= 0.4; }
-const sents = src => { const o = []; for (const l of src.split('\n')) { const m = /^(自分|相手)[：:]/.exec(l); const b = m ? l.slice(m[0].length) : l; for (const x of b.replace(/(でしょうか|ですかね|ますかね|ですか|ますか|ましたか|ませんか|ください|ですね|ますね|ですよ|です|ます|ません|ました|でした)(?![かねよがけのしっ、。])/g, '$1\n').replace(/[。？?！!]/g, '\n').split(/[\n\s]+/)) { const t = x.replace(/^[、,]+|[、,]+$/g, '').trim(); if (t) o.push({ who: m ? m[1] : '', s: t }); } } return o; };
-const isQ = t => /(か|かね|かな)$/.test(t) || /教えて|聞かせて|伺(い|って)も/.test(t);
+const sents = src => { const o = []; let carry = ''; for (const l of src.split('\n')) { if (carry) { o.push({ who: '', s: carry }); carry = ''; } const m = /^(自分|相手)[：:]/.exec(l); const b = m ? l.slice(m[0].length) : l; for (const x of b.replace(/(でしょうか|ですかね|ますかね|ですか|ますか|ましたか|ませんか|ください|ですね|ますね|ですよ|です|ます|ません|ました|でした)(?![かねよがけのしっ、。])/g, '$1\n').replace(/[？?]/g, '？\n').replace(/[。！!]/g, '\n').split(/[\n\s]+/)) { let t = x.replace(/^[、,]+|[、,]+$/g, '').trim(); if (!t) continue; if (carry) { t = carry + t; carry = ''; } if (t.length < 8 && !/(です|ます|ません|ました|でした|か|ね|よ|たい|ない|ください|？|\?)$/.test(t)) { carry = t; continue; } o.push({ who: m ? m[1] : '', s: t }); } } if (carry) o.push({ who: '', s: carry }); return o; };
+const isQ = t => /(か|かね|かな|？|\?)$/.test(t) || /教えて|聞かせて|伺(い|って)も/.test(t);
 const STAFF = /お伺い|いただけ|お電話|ございます|ご希望|お持ち|かしこまりました|承知(し|いた)|ご案内|ご紹介|お探し/;
 const ACK = /^(はい|ええ|うん|あ|そう|です|ね|、|お願いします|お願いいたします|わかりました|分かりました|よろしく|大丈夫です|ありがとうございます|失礼します)+$/;
 const trimA = t => t.replace(/^(はい|えっと|えーと|えー|あの|そうですね|うーん)[、,]?/, '').replace(/(でお願いします|をお願いします|がいいです|が希望です|を持っています|持っています|と思います|ですね|です|でした)$/, '');
@@ -133,21 +133,24 @@ try { for (let i = 0; i < parts.length; i++) { onp(i + 1, parts.length); const s
 return { o, fl };
 }
 const fits = (k, v) => k === 'memo' || ['eki', 'riyu', 'yusen', 'next', 'kengaku', 'sandai', 'pc', 'ng', 'tasha', 'jokyo', 'keitai'].includes(k) || R(k)[2].test(N(v)) || (QRE[k] && QRE[k].test(N(v))) || /なし|未定|問わ|こだわ|何でも|なんでも/.test(v);
+const STRUCT = ['shikaku', 'keiken', 'start', 'days', 'week', 'shift', 'jikyu', 'tsukin', 'tmin', 'shisetsu', 'keitai', 'jokyo'];
+const sig = (k, v) => { const F = parse({ [k]: v, shikaku: k === 'keiken' ? S.rows.shikaku : k === 'shikaku' ? v : '' }); delete F.shifts.x; return JSON.stringify(F); };
 async function summarize() {
 const ta = $('[data-h=tx]'); if (ta) S.text = ta.value; const src = transcript().trim();
 if (src.length < 5) { say('文字起こしがまだありません。', true); return; }
-const run = S.run = (S.run || 0) + 1; const o = byRule(src); S.filled = null;
+S.run = (S.run || 0) + 1; S.ai2 = ''; const o = byRule(src); S.filled = null;
 for (const [k] of ROWS) if (!S.edited?.[k]) { S.rows[k] = o[k] || ''; S.flag[k] = false; }
 S.step = 'done'; S.by = 'rule'; keep();
-let ai = false; try { ai = typeof LanguageModel !== 'undefined' && await LanguageModel.availability(LMO) === 'available'; } catch (e) {}
-if (run !== S.run) return;
-if (!ai) { S.ai2 = ''; say(Object.keys(o).length ? '相手の答えを項目ごとに抜き出しました。確かめて、直してから入れてください。' : '項目に当てはまる発言が見つかりませんでした。下の文字起こしを見て、手で入れてください。', !Object.keys(o).length); draw(); return; }
-S.ai2 = 'run'; say(Object.keys(o).length ? '相手の答えを項目ごとに抜き出しました。このまま入れられます。' : '項目に当てはまる発言はまだ見つかっていません。'); draw();
-try { const r = await byAI(src, () => {});
-if (run !== S.run) return; if (S.filled) { S.ai2 = ''; draw(); return; }
-let n = 0; for (const [k] of ROWS) { const v = r.o[k]; if (!v || S.edited?.[k]) continue; if (!fits(k, v) || (r.fl[k] && S.rows[k])) continue; if (S.rows[k] !== v) n++; S.rows[k] = v; S.flag[k] = !!r.fl[k]; }
-S.ai2 = 'done'; S.by = 'ai'; keep(); say(n ? `AIが${n}項目を短く整えました。確かめてから入れてください。` : 'AIでも確かめました。確かめてから入れてください。'); draw();
-} catch (e) { console.warn('[ヒアリング] AIのまとめに失敗', e); if (run === S.run) { S.ai2 = ''; draw(); } }
+say(Object.keys(o).length ? '相手の答えを項目ごとに抜き出しました。確かめて、直してから入れてください。' : '項目に当てはまる発言が見つかりませんでした。下の文字起こしを見て、手で入れてください。', !Object.keys(o).length); draw();
+}
+async function refine() { // AIで短く整える（押したときだけ。数分かかる）
+const src = transcript().trim(); if (src.length < 5 || S.ai2 === 'run') return; const run = S.run = (S.run || 0) + 1; S.ai2 = 'run'; S.aiP = ''; draw();
+try { const st = await aiState(); if (st === 'unavailable') throw new Error('このパソコンではAIを使えません');
+if (st !== 'available') { S.aiP = 'AIをこのパソコンに入れています…'; draw(); const x = await LanguageModel.create({ ...LMO, monitor(m) { m.addEventListener('downloadprogress', e => { S.aiP = `AIをこのパソコンに入れています… ${Math.round(e.loaded * 100)}%`; const el = $('[data-h=aip]'); if (el) el.textContent = S.aiP; }); } }); x.destroy(); if (run !== S.run) return; S.aiP = ''; draw(); }
+const r = await byAI(src, () => {}); if (run !== S.run) return;
+let n = 0, kept = 0; for (const [k] of ROWS) { const v = r.o[k]; const cur = S.rows[k] || ''; if (!v || S.edited?.[k] || v === cur) continue; if (!fits(k, v) || (r.fl[k] && cur)) { kept++; continue; } if (cur && STRUCT.includes(k) && sig(k, v) !== sig(k, cur)) { kept++; continue; } S.rows[k] = v; S.flag[k] = !!r.fl[k]; n++; }
+S.ai2 = ''; S.by = 'ai'; keep(); say((n ? `AIが${n}項目を短く整えました。` : 'AIで直すところはありませんでした。') + (kept ? `\n${kept}項目は、AIの案だと内容が変わるため元のままにしました。` : '') + '\n確かめてから入れてください。'); draw();
+} catch (e) { console.warn('[ヒアリング] AIのまとめに失敗', e); if (run === S.run) { S.ai2 = ''; say('AIで整えられませんでした（' + (e.message || e.name) + '）。今の内容はそのまま使えます。', true); draw(); } }
 }
 
 // ---- 音声 ----
@@ -173,13 +176,11 @@ o.go(); return o;
 }
 async function prep() {
 const b = $('[data-h=prep]'); if (b) { b.disabled = true; b.textContent = '準備しています…（数分かかることがあります）'; }
-const jobs = []; // どちらもボタンを押した直後に呼ぶ必要がある
-if (SR && SR.install) jobs.push(SR.install({ langs: ['ja-JP'], processLocally: true }).catch(() => false));
-if (typeof LanguageModel !== 'undefined') jobs.push(LanguageModel.create({ ...LMO, monitor(m) { m.addEventListener('downloadprogress', e => { const x = $('[data-h=prep]'); if (x) x.textContent = `準備しています… AI ${Math.round(e.loaded * 100)}%`; }); } }).then(s => s.destroy()).catch(() => {}));
-await Promise.all(jobs); await check(); draw();
-if (S.sr !== 'available') say('音声認識の準備ができませんでした。Chromeを最新版にして、もう一度押してください。', true); else if (S.ai !== 'available') say('聞き取りは使えます。AIのまとめはこのパソコンでは使えないため、関係する発言の抜き出しになります。'); else say('準備できました。次からはすぐ始められます。');
+if (SR && SR.install) await SR.install({ langs: ['ja-JP'], processLocally: true }).catch(() => false);
+await check(); draw();
+if (S.sr !== 'available') say('音声認識の準備ができませんでした。Chromeを最新版にして、もう一度押してください。', true); else say('準備できました。次からはすぐ始められます。');
 }
-async function check() { [S.sr, S.ai] = await Promise.all([srState(), aiState()]); }
+async function check() { S.sr = await srState(); }
 function closeStreams() { const s = S.streams; S.streams = null; if (!s) return; clearInterval(s.iv); [s.mic, s.sys].forEach(x => x && x.getTracks().forEach(t => t.stop())); try { s.ctx.close(); } catch (e) {} }
 async function openStreams() {
 if (S.streams) { const ok = [S.streams.mic, S.other ? S.streams.sys : S.streams.mic].every(x => x && x.getAudioTracks()[0] && x.getAudioTracks()[0].readyState === 'live'); if (ok && !!S.streams.sys === S.other) return; closeStreams(); }
@@ -259,11 +260,11 @@ if (!box) return; const nm = S.name || (hearPage() ? nameOf() : ''); const ready
 const sc = $('.bd')?.scrollTop || 0; let b = '';
 if (S.step === 'rec') b = `<div class="lv"><span>自分</span><i><u data-lv="自分"></u></i>${S.streams?.sys ? '<span>相手</span><i><u data-lv="相手"></u></i>' : ''}</div><div class="mu" style="margin:0">聞けた項目は緑になります</div><div class="ch" data-h="ch"></div><div class="log" data-h="log"></div>`;
 else if (S.step === 'sum') b = `<p data-h="prog">${E(S.prog)}</p>`;
-else if (S.step === 'done') b = `${S.ai2 === 'run' ? '<div class="ai"><i></i>AIが短く整えています（1〜3分）。待たずに入れても大丈夫です。</div>' : ''}${ROWS.map(r => `<div class="r${S.flag[r[0]] ? ' fl' : ''}"><label>${r[1]}</label><textarea data-r="${r[0]}" rows="1">${E(S.rows[r[0]] || '')}</textarea></div>`).join('')}${Object.values(S.flag).some(Boolean) ? '<p class="mu">オレンジの枠は、文字起こしに見当たらない言葉や数字が入っています。必ず確かめてください。</p>' : ''}<details><summary>Duoに入る内容を見る</summary><div class="mu" data-h="pv"></div></details><details ${toText() ? '' : 'open'}><summary>文字起こしを見る・直す</summary><textarea data-h="tx" rows="9">${E(S.text)}</textarea><button data-a="sum" style="margin-top:4px">この文字起こしでまとめ直す</button>${S.url ? `<audio controls src="${S.url}"></audio><div class="mu">録音はこの画面を閉じると消えます。どこにも保存していません。</div>` : ''}</details>`;
-else b = `${!S.sr ? '<p class="mu">確認しています…</p>' : S.sr !== 'available' ? `<p style="margin:0 0 8px">初回だけ、日本語の聞き取りとAIをこのパソコンに入れます。</p><button class="pri" data-h="prep" data-a="prep">初回の準備をする</button>` : `<ol style="margin:0 0 8px;padding-left:20px"><li>Zoomで電話がつながったら「開始」</li><li>出てきた画面で「画面全体」を選び、「システム音声も共有」をオンにして共有</li><li>切ったら「終了してまとめる」</li></ol>${S.ai !== 'available' ? '<p class="mu">AIのまとめが未準備です。<button data-h="prep" data-a="prep" style="padding:2px 8px">準備する</button></p>' : ''}<label style="display:flex;gap:6px;align-items:center;margin:6px 0"><input type="checkbox" data-h="other" ${S.other ? 'checked' : ''}>相手の声も聞き取る</label><p class="mu">記録していることを、はじめに相手へ伝えてください。音声は外に送りません。</p>`}<details><summary>文字起こしを貼り付けてまとめる</summary><textarea data-h="tx" rows="5" placeholder="Zoomの文字起こしや、通話のメモを貼り付け">${E(S.text)}</textarea><button data-a="sumtx" style="margin-top:4px">まとめる</button></details>`;
+else if (S.step === 'done') b = `${S.ai2 === 'run' ? `<div class="ai"><i></i><span data-h="aip" style="flex:1">${E(S.aiP || 'AIが短く整えています（数分かかります）。待たずに入れても大丈夫です。')}</span><button data-a="aistop" style="padding:2px 8px">やめる</button></div>` : ''}${ROWS.map(r => `<div class="r${S.flag[r[0]] ? ' fl' : ''}"><label>${r[1]}</label><textarea data-r="${r[0]}" rows="1">${E(S.rows[r[0]] || '')}</textarea></div>`).join('')}${Object.values(S.flag).some(Boolean) ? '<p class="mu">オレンジの枠は、文字起こしに見当たらない言葉や数字が入っています。必ず確かめてください。</p>' : ''}${S.ai2 !== 'run' && typeof LanguageModel !== 'undefined' && S.text.trim() ? '<div class="mu" style="text-align:right"><button data-a="ai" style="padding:3px 10px">AIで短く整える（数分かかります）</button></div>' : ''}<details><summary>Duoに入る内容を見る</summary><div class="mu" data-h="pv"></div></details><details ${toText() ? '' : 'open'}><summary>文字起こしを見る・直す</summary><textarea data-h="tx" rows="9">${E(S.text)}</textarea><button data-a="sum" style="margin-top:4px">この文字起こしでまとめ直す</button>${S.url ? `<audio controls src="${S.url}"></audio><div class="mu">録音はこの画面を閉じると消えます。どこにも保存していません。</div>` : ''}</details>`;
+else b = `${!S.sr ? '<p class="mu">確認しています…</p>' : S.sr !== 'available' ? `<p style="margin:0 0 8px">初回だけ、日本語の聞き取りをこのパソコンに入れます（1分ほど）。</p><button class="pri" data-h="prep" data-a="prep">初回の準備をする</button>` : `<ol style="margin:0 0 8px;padding-left:20px"><li>Zoomで電話がつながったら「開始」</li><li>出てきた画面で「画面全体」を選び、「システム音声も共有」をオンにして共有</li><li>切ったら「終了してまとめる」</li></ol><label style="display:flex;gap:6px;align-items:center;margin:6px 0"><input type="checkbox" data-h="other" ${S.other ? 'checked' : ''}>相手の声も聞き取る</label><p class="mu">記録していることを、はじめに相手へ伝えてください。音声は外に送りません。</p>`}<details><summary>文字起こしを貼り付けてまとめる</summary><textarea data-h="tx" rows="5" placeholder="Zoomの文字起こしや、通話のメモを貼り付け">${E(S.text)}</textarea><button data-a="sumtx" style="margin-top:4px">まとめる</button></details>`;
 const foot = S.step === 'rec' ? '<button class="pri stop" data-a="stop">終了してまとめる</button>' : S.step === 'done' ? `<button class="pri" data-a="fill" ${other || !pg ? 'disabled' : ''}>${other ? E(S.name) + ' さんの画面を開いてください' : pg === 'attend' ? 'アテンド画面に入れる' : pg === 'engage' ? '誘致画面に入れる' : 'コメント欄に入れる'}</button>${pg === 'other' ? '<div class="mu">この人のアテンド画面で押すと、希望条件の欄にも入ります。</div>' : ''}<div style="display:flex;gap:6px;margin-top:6px"><button data-a="copy" style="flex:1">コピー</button><button data-a="again" style="flex:1">続きを聞く</button><button data-a="clear" style="flex:1">消す</button></div>` : S.step === 'sum' ? '' : ready ? '<button class="pri" data-a="start">開始</button>' : '';
 box.innerHTML = `<style>${CSS}</style><div class="hd"><b>ヒアリング${nm ? '：' + E(nm) : ''}</b>${S.on ? '<span data-h="clk" style="color:#c4320a;font-weight:600">0:00</span>' : ''}<button data-a="dig" title="掘り起こしパネルを開く" ${S.on ? 'style="display:none"' : ''}>掘り起こし</button><button data-a="close" ${S.on ? 'style="display:none"' : ''}>閉じる</button></div><div class="bd"><div data-h="msg" class="ms${S.bad ? ' bad' : ''}" style="${S.msg ? '' : 'display:none'}">${E(S.msg)}</div>${b}${S.streams && !S.on && S.step !== 'sum' ? '<div class="mu">次の電話のために音声の共有をつないだままです。<button data-a="cut" style="padding:2px 8px">切る</button></div>' : ''}</div>${foot ? `<div class="ft">${foot}</div>` : ''}`;
-$('.bd').scrollTop = sc; box.querySelectorAll('[data-r]').forEach(grow); drawTx(); preview();
+$('.bd').scrollTop = S.step === S.drawn ? sc : 0; S.drawn = S.step; box.querySelectorAll('[data-r]').forEach(grow); drawTx(); preview();
 }
 const grow = t => { t.style.height = '30px'; if (t.scrollHeight > 32) t.style.height = t.scrollHeight + 2 + 'px'; };
 function drawTx() { const l = $('[data-h=log]'); if (l) { const bot = l.scrollHeight - l.scrollTop - l.clientHeight < 40; l.innerHTML = E(S.text) + Object.entries(S.live).filter(x => x[1]).map(([w, t]) => `<em>\n${w ? w + '：' : ''}${E(t)}</em>`).join('') || '<em>話し始めると、ここに文字が出ます</em>'; if (bot) l.scrollTop = l.scrollHeight; } const c = $('[data-h=ch]'); if (c) { const t = N(S.text); c.innerHTML = ROWS.filter(r => r[4]).map(r => `<span class="${r[2].test(t) || (QRE[r[0]] && QRE[r[0]].test(t)) ? 'ok' : ''}">${r[1]}</span>`).join(''); } }
@@ -271,7 +272,7 @@ function preview() { const e = $('[data-h=pv]'); if (!e) return; const F = parse
 async function onClick(e) { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
 if (a === 'close') { if (S.url) URL.revokeObjectURL(S.url); S.url = ''; closeStreams(); box.remove(); box = null; return; }
 if (a === 'dig') { location.href = '/intake'; return; }
-if (a === 'prep') return prep(); if (a === 'start') return start(); if (a === 'stop') return stop(); if (a === 'sum') { S.edited = {}; return summarize(); }
+if (a === 'prep') return prep(); if (a === 'start') return start(); if (a === 'stop') return stop(); if (a === 'sum') { S.edited = {}; return summarize(); } if (a === 'ai') return refine(); if (a === 'aistop') { S.run++; S.ai2 = ''; draw(); return; }
 if (a === 'sumtx') { const v = $('[data-h=tx]').value; if (!hearPage()) { say('求職者のページを開いてから押してください。', true); return; } S.name = nameOf(); S.text = v; return summarize(); }
 if (a === 'fill') { e.target.disabled = true; if (S.ai2 === 'run') { S.run++; S.ai2 = ''; } try { await fill(); } catch (er) { say('途中で止まりました：' + er.message, true); } draw(); $('.bd').scrollTop = 0; return; }
 if (a === 'copy') { try { await navigator.clipboard.writeText(toText()); say('コピーしました。'); } catch (er) { say('コピーできませんでした。', true); } return; }

@@ -1,5 +1,5 @@
 (async () => {
-const VER = '10.2';
+const VER = '10.3';
 const KEY = 'fsDig.v1';
 const LOGKEY = 'fsDig.log';
 if (!/duo\.arrove\.jp$/.test(location.hostname)) { alert('Arrove Duo の画面で押してください'); return; }
@@ -213,7 +213,7 @@ draw();
 }
 async function stop() {
 if (!S.on) return; S.on = false; S.step = 'sum'; S.prog = '最後の言葉を待っています…'; draw(); S.recs.forEach(o => { o.stop = true; try { o.r.stop(); } catch (e) {} }); try { S.mr && S.mr.state !== 'inactive' && S.mr.stop(); } catch (e) {} await nap(1500); S.recs = []; S.live = {}; S.step = 'done'; S.edited = S.edited || {};
-const ta = $('[data-h=tx]'); if (ta) ta.value = S.text; if (S.text.trim()) await summarize(); else { say('声を聞き取れませんでした。上の「自分」「相手」の棒が動いていたか確かめてください。', true); draw(); }
+const ta = $('[data-h=tx]'); if (ta) ta.value = S.text; if (S.text.trim()) await summarize(); else { S.step = 'idle'; S.msg = '声を聞き取れませんでした。上の「自分」「相手」の棒が動いていたか確かめてください。'; S.bad = true; draw(); }
 }
 function clear() { S.run = (S.run || 0) + 1; S.ai2 = ''; S.filled = null; S.text = ''; S.rows = {}; S.flag = {}; S.edited = {}; S.live = {}; S.by = ''; S.msg = ''; if (S.url) URL.revokeObjectURL(S.url); S.url = ''; S.name = ''; S.step = 'idle'; try { sessionStorage.removeItem(DKEY); } catch (e) {} }
 function keep() { try { sessionStorage.setItem(DKEY, JSON.stringify({ name: S.name, text: S.text, rows: S.rows, flag: S.flag, edited: S.edited, t: Date.now() })); } catch (e) {} }
@@ -252,18 +252,37 @@ async function checks2(F, ok, skip, ng) { if (!F.shifts.length) return; const g 
 for (const x of F.shifts) { const e = cbs.find(c => lab(c) === x); if (!e) continue; e.click(); await nap(120); if (F.times[x]) { let p = e; while (p && p !== f && vis(p).length < 4) p = p.parentElement; const t = p ? vis(p) : []; if (t.length === 4) for (let i = 0; i < 4; i++) { setI(t[i], F.times[x][i]); await nap(40); } } }
 (F.shifts.every(x => cbs.find(c => lab(c) === x)?.checked) ? ok : ng).push('シフト'); }
 
+// ---- 電話に出なかったとき：近くの案件＋公式LINEのSMSを用意する（本体の「この人に送る」と同じ決まりで動く。送信は人が押す） ----
+const canSms = () => /^\/(intake|staff)\/[0-9A-Za-z]{16,}/.test(location.pathname);
+const smsOpen = () => !!document.querySelector('[role=dialog] textarea[aria-label="SMS本文"]');
+const calm = () => S.step !== 'rec' && S.step !== 'sum';
+async function noAnswer() {
+if (S.na || S.on) return;
+if (!canSms()) { say('応募者のページを開いてから押してください。', true); return; }
+if (typeof window.fsdigStart !== 'function') { say('拡張機能が古いため使えません。掘り起こしの拡張機能を入れ直してください。', true); return; }
+S.na = true; S.naManual = false; S.mini = false; S.miniGone = 0; S.msg = 'SMSを用意しています…'; S.bad = false; draw();
+const req = { got: 0 };
+req.say = (m, bad, manual) => { req.got++; S.naManual = !!manual; if (/^文面を入れました|地域の求人の案内文にしました/.test(m) || manual) { S.mini = true; S.miniGone = 0; } if (!bad && /送信を確認しました|残しました/.test(m)) { S.mini = false; S.naManual = false; } S.msg = m; S.bad = !!bad; if (calm()) draw(); else say(m, bad); };
+req.end = () => { S.na = false; if (calm()) draw(); };
+window.__fsdigOne = req;
+for (let i = 0; i < 6 && window.__fsdigOne === req; i++) { try { await window.fsdigStart(); } catch (e) {} if (window.__fsdigOne !== req) break; await nap(800); } // 自動表示の読み込みと重なったら、少し待って頼み直す
+if (window.__fsdigOne === req) { window.__fsdigOne = null; S.na = false; S.msg = '準備を始められませんでした。もう一度押してください。'; S.bad = true; draw(); return; }
+setTimeout(() => { if (S.na && !req.got) { S.na = false; S.msg = '準備が止まりました。もう一度押してください。'; S.bad = true; if (calm()) draw(); } }, 25000);
+}
 // ---- 画面 ----
 let box = null; const $ = s => box && box.querySelector(s);
 const say = (m, bad) => { S.msg = m; S.bad = !!bad; const e = $('[data-h=msg]'); if (e) { e.textContent = m; e.className = 'ms' + (bad ? ' bad' : ''); e.style.display = m ? '' : 'none'; } };
-const CSS = `#fshear{position:fixed;top:64px;right:14px;width:392px;max-width:calc(100vw - 20px);max-height:calc(100vh - 130px);display:flex;flex-direction:column;z-index:2147483645;background:#fff;border:1px solid #cfd6e4;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.25);font:13px/1.55 -apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;color:#1d2433}#fshear *{box-sizing:border-box}#fshear .hd{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #e6eaf2}#fshear .hd b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#fshear .bd{padding:10px 12px;overflow:auto}#fshear .ft{padding:9px 12px;border-top:1px solid #e6eaf2}#fshear button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #cfd6e4;background:#f6f8fb;color:#1d2433;padding:6px 10px}#fshear button:disabled{opacity:.55;cursor:default}#fshear .pri{width:100%;background:#1f6feb;border-color:#1f6feb;color:#fff;font-weight:600;padding:10px}#fshear .stop{background:#c4320a;border-color:#c4320a}#fshear .mu{color:#667085;font-size:12px;margin:6px 0}#fshear .ms{white-space:pre-line;margin:0 0 8px;padding:7px 9px;border-radius:8px;background:#ecfdf3;color:#05603a;font-size:12.5px}#fshear .ms.bad{background:#fef3f2;color:#b42318}#fshear .lv{display:grid;grid-template-columns:34px 1fr;gap:4px 8px;align-items:center;font-size:12px;margin:0 0 8px}#fshear .lv i{display:block;height:6px;border-radius:3px;background:#eef1f6;overflow:hidden}#fshear .lv u{display:block;height:100%;width:0;background:#12b76a}#fshear .ch{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}#fshear .ch span{font-size:12px;padding:2px 8px;border-radius:10px;background:#fff4e5;color:#93370d}#fshear .ch span.ok{background:#e7f6ec;color:#05603a}#fshear textarea{width:100%;font:inherit;border:1px solid #d5dbe7;border-radius:6px;padding:4px 7px;resize:vertical;color:inherit;background:#fff}#fshear .r{display:grid;grid-template-columns:92px 1fr;gap:6px;align-items:start;margin:0 0 4px}#fshear .r label{font-size:12px;color:#475467;padding-top:5px}#fshear .r textarea{min-height:30px;height:30px;resize:none;overflow:hidden}#fshear .r.fl textarea{border-color:#f79009;background:#fffaf0}#fshear .log{height:190px;overflow:auto;border:1px solid #e6eaf2;border-radius:8px;padding:6px 8px;white-space:pre-wrap;background:#fbfcfe}#fshear .log em{color:#98a2b3;font-style:normal}#fshear .ai{display:flex;align-items:center;gap:8px;font-size:12px;color:#1f3b73;background:#eef4ff;border-radius:8px;padding:6px 9px;margin:0 0 8px}#fshear .ai i{width:12px;height:12px;border:2px solid #b2ccff;border-top-color:#1f6feb;border-radius:50%;animation:fshr 1s linear infinite;flex:none}@keyframes fshr{to{transform:rotate(360deg)}}#fshear details{margin:8px 0}#fshear summary{cursor:pointer;color:#1f3b73}#fshear audio{width:100%;height:32px;margin-top:6px}@media (max-width:640px){#fshear{left:0;right:0;top:auto;bottom:0;width:100%;max-height:80vh}}`;
+const CSS = `#fshear{position:fixed;top:64px;right:14px;width:392px;max-width:calc(100vw - 20px);max-height:calc(100vh - 130px);display:flex;flex-direction:column;z-index:2147483645;background:#fff;border:1px solid #cfd6e4;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.25);font:13px/1.55 -apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;color:#1d2433}#fshear *{box-sizing:border-box}#fshear .hd{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #e6eaf2}#fshear .hd b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#fshear .bd{padding:10px 12px;overflow:auto}#fshear .ft{padding:9px 12px;border-top:1px solid #e6eaf2}#fshear button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #cfd6e4;background:#f6f8fb;color:#1d2433;padding:6px 10px}#fshear button:disabled{opacity:.55;cursor:default}#fshear .pri{width:100%;background:#1f6feb;border-color:#1f6feb;color:#fff;font-weight:600;padding:10px}#fshear .stop{background:#c4320a;border-color:#c4320a}#fshear .mu{color:#667085;font-size:12px;margin:6px 0}#fshear .ms{white-space:pre-line;margin:0 0 8px;padding:7px 9px;border-radius:8px;background:#ecfdf3;color:#05603a;font-size:12.5px}#fshear .ms.bad{background:#fef3f2;color:#b42318}#fshear .lv{display:grid;grid-template-columns:34px 1fr;gap:4px 8px;align-items:center;font-size:12px;margin:0 0 8px}#fshear .lv i{display:block;height:6px;border-radius:3px;background:#eef1f6;overflow:hidden}#fshear .lv u{display:block;height:100%;width:0;background:#12b76a}#fshear .ch{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}#fshear .ch span{font-size:12px;padding:2px 8px;border-radius:10px;background:#fff4e5;color:#93370d}#fshear .ch span.ok{background:#e7f6ec;color:#05603a}#fshear textarea{width:100%;font:inherit;border:1px solid #d5dbe7;border-radius:6px;padding:4px 7px;resize:vertical;color:inherit;background:#fff}#fshear .r{display:grid;grid-template-columns:92px 1fr;gap:6px;align-items:start;margin:0 0 4px}#fshear .r label{font-size:12px;color:#475467;padding-top:5px}#fshear .r textarea{min-height:30px;height:30px;resize:none;overflow:hidden}#fshear .r.fl textarea{border-color:#f79009;background:#fffaf0}#fshear .log{height:190px;overflow:auto;border:1px solid #e6eaf2;border-radius:8px;padding:6px 8px;white-space:pre-wrap;background:#fbfcfe}#fshear .log em{color:#98a2b3;font-style:normal}#fshear.mini{width:262px}#fshear .ai{display:flex;align-items:center;gap:8px;font-size:12px;color:#1f3b73;background:#eef4ff;border-radius:8px;padding:6px 9px;margin:0 0 8px}#fshear .ai i{width:12px;height:12px;border:2px solid #b2ccff;border-top-color:#1f6feb;border-radius:50%;animation:fshr 1s linear infinite;flex:none}@keyframes fshr{to{transform:rotate(360deg)}}#fshear details{margin:8px 0}#fshear summary{cursor:pointer;color:#1f3b73}#fshear audio{width:100%;height:32px;margin-top:6px}@media (max-width:640px){#fshear{left:0;right:0;top:auto;bottom:0;width:100%;max-height:80vh}}`;
 function draw() {
-if (!box) return; const nm = S.name || (hearPage() ? nameOf() : ''); const ready = S.sr === 'available'; const pg = hearPage(); const other = S.name && hearPage() && nkey(S.name) !== nkey(nameOf());
+if (!box) return;
+if (S.mini && calm()) { box.classList.add('mini'); box.innerHTML = `<style>${CSS}</style><div class="hd"><b>SMSの用意${S.name || nameOf() ? '：' + E(nameOf()) : ''}</b><button data-a="unmini">戻る</button></div><div class="bd"><div data-h="msg" class="ms${S.bad ? ' bad' : ''}">${E(S.msg)}</div>${S.naManual ? '<button data-a="recsent" style="width:100%">送った（記録する）</button>' : ''}</div>`; return; }
+box.classList.remove('mini'); const nm = S.name || (hearPage() ? nameOf() : ''); const ready = S.sr === 'available'; const pg = hearPage(); const other = S.name && hearPage() && nkey(S.name) !== nkey(nameOf());
 const sc = $('.bd')?.scrollTop || 0; let b = '';
 if (S.step === 'rec') b = `<div class="lv"><span>自分</span><i><u data-lv="自分"></u></i>${S.streams?.sys ? '<span>相手</span><i><u data-lv="相手"></u></i>' : ''}</div><div class="mu" style="margin:0">聞けた項目は緑になります</div><div class="ch" data-h="ch"></div><div class="log" data-h="log"></div>`;
 else if (S.step === 'sum') b = `<p data-h="prog">${E(S.prog)}</p>`;
 else if (S.step === 'done') b = `${S.ai2 === 'run' ? `<div class="ai"><i></i><span data-h="aip" style="flex:1">${E(S.aiP || 'AIが短く整えています（数分かかります）。待たずに入れても大丈夫です。')}</span><button data-a="aistop" style="padding:2px 8px">やめる</button></div>` : ''}${ROWS.map(r => `<div class="r${S.flag[r[0]] ? ' fl' : ''}"><label>${r[1]}</label><textarea data-r="${r[0]}" rows="1">${E(S.rows[r[0]] || '')}</textarea></div>`).join('')}${Object.values(S.flag).some(Boolean) ? '<p class="mu">オレンジの枠は、文字起こしに見当たらない言葉や数字が入っています。必ず確かめてください。</p>' : ''}${S.ai2 !== 'run' && typeof LanguageModel !== 'undefined' && S.text.trim() ? '<div class="mu" style="text-align:right"><button data-a="ai" style="padding:3px 10px">AIで短く整える（数分かかります）</button></div>' : ''}<details><summary>Duoに入る内容を見る</summary><div class="mu" data-h="pv"></div></details><details ${toText() ? '' : 'open'}><summary>文字起こしを見る・直す</summary><textarea data-h="tx" rows="9">${E(S.text)}</textarea><button data-a="sum" style="margin-top:4px">この文字起こしでまとめ直す</button>${S.url ? `<audio controls src="${S.url}"></audio><div class="mu">録音はこの画面を閉じると消えます。どこにも保存していません。</div>` : ''}</details>`;
 else b = `${!S.sr ? '<p class="mu">確認しています…</p>' : S.sr !== 'available' ? `<p style="margin:0 0 8px">初回だけ、日本語の聞き取りをこのパソコンに入れます（1分ほど）。</p><button class="pri" data-h="prep" data-a="prep">初回の準備をする</button>` : `<ol style="margin:0 0 8px;padding-left:20px"><li>Zoomで電話がつながったら「開始」</li><li>出てきた画面で「画面全体」を選び、「システム音声も共有」をオンにして共有</li><li>切ったら「終了してまとめる」</li></ol><label style="display:flex;gap:6px;align-items:center;margin:6px 0"><input type="checkbox" data-h="other" ${S.other ? 'checked' : ''}>相手の声も聞き取る</label><p class="mu">記録していることを、はじめに相手へ伝えてください。音声は外に送りません。</p>`}<details><summary>文字起こしを貼り付けてまとめる</summary><textarea data-h="tx" rows="5" placeholder="Zoomの文字起こしや、通話のメモを貼り付け">${E(S.text)}</textarea><button data-a="sumtx" style="margin-top:4px">まとめる</button></details>`;
-const foot = S.step === 'rec' ? '<button class="pri stop" data-a="stop">終了してまとめる</button>' : S.step === 'done' ? `<button class="pri" data-a="fill" ${other || !pg ? 'disabled' : ''}>${other ? E(S.name) + ' さんの画面を開いてください' : pg === 'attend' ? 'アテンド画面に入れる' : pg === 'engage' ? '誘致画面に入れる' : 'コメント欄に入れる'}</button>${pg === 'other' ? '<div class="mu">この人のアテンド画面で押すと、希望条件の欄にも入ります。</div>' : ''}<div style="display:flex;gap:6px;margin-top:6px"><button data-a="copy" style="flex:1">コピー</button><button data-a="again" style="flex:1">続きを聞く</button><button data-a="clear" style="flex:1">消す</button></div>` : S.step === 'sum' ? '' : ready ? '<button class="pri" data-a="start">開始</button>' : '';
+const foot = S.step === 'rec' ? '<button class="pri stop" data-a="stop">終了してまとめる</button>' : S.step === 'done' ? `<button class="pri" data-a="fill" ${other || !pg ? 'disabled' : ''}>${other ? E(S.name) + ' さんの画面を開いてください' : pg === 'attend' ? 'アテンド画面に入れる' : pg === 'engage' ? '誘致画面に入れる' : 'コメント欄に入れる'}</button>${pg === 'other' ? '<div class="mu">この人のアテンド画面で押すと、希望条件の欄にも入ります。</div>' : ''}<div style="display:flex;gap:6px;margin-top:6px"><button data-a="copy" style="flex:1">コピー</button><button data-a="again" style="flex:1">続きを聞く</button><button data-a="clear" style="flex:1">消す</button></div>` : S.step === 'sum' ? '' : (ready ? '<button class="pri" data-a="start">開始</button>' : '') + (canSms() ? `<button data-a="noans" ${S.na ? 'disabled' : ''} style="width:100%;margin-top:6px">${S.na ? 'SMSを用意しています…' : '出なかった → SMSを用意（近くの案件＋LINE）'}</button>` : '');
 box.innerHTML = `<style>${CSS}</style><div class="hd"><b>ヒアリング${nm ? '：' + E(nm) : ''}</b>${S.on ? '<span data-h="clk" style="color:#c4320a;font-weight:600">0:00</span>' : ''}<button data-a="dig" title="掘り起こしパネルを開く" ${S.on ? 'style="display:none"' : ''}>掘り起こし</button><button data-a="close" ${S.on ? 'style="display:none"' : ''}>閉じる</button></div><div class="bd"><div data-h="msg" class="ms${S.bad ? ' bad' : ''}" style="${S.msg ? '' : 'display:none'}">${E(S.msg)}</div>${b}${S.streams && !S.on && S.step !== 'sum' ? '<div class="mu">次の電話のために音声の共有をつないだままです。<button data-a="cut" style="padding:2px 8px">切る</button></div>' : ''}</div>${foot ? `<div class="ft">${foot}</div>` : ''}`;
 $('.bd').scrollTop = S.step === S.drawn ? sc : 0; S.drawn = S.step; box.querySelectorAll('[data-r]').forEach(grow); drawTx(); preview();
 }
@@ -273,7 +292,8 @@ function preview() { const e = $('[data-h=pv]'); if (!e) return; const F = parse
 async function onClick(e) { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
 if (a === 'close') { if (S.url) URL.revokeObjectURL(S.url); S.url = ''; closeStreams(); box.remove(); box = null; return; }
 if (a === 'dig') { location.href = '/intake'; return; }
-if (a === 'prep') return prep(); if (a === 'start') return start(); if (a === 'stop') return stop(); if (a === 'sum') { S.edited = {}; return summarize(); } if (a === 'ai') return refine(); if (a === 'aistop') { S.run++; S.ai2 = ''; draw(); return; }
+if (a === 'noans') return noAnswer(); if (a === 'unmini') { S.mini = false; draw(); return; } if (a === 'recsent') { const x = window.__fsdigArm; if (x && !x.done && x.finish) x.finish(true, '送信記録と反響管理に残しました（手動で記録）。'); else { S.mini = false; S.naManual = false; draw(); } return; }
+if (a === 'prep') return prep(); if (a === 'start') { S.mini = false; return start(); } if (a === 'stop') return stop(); if (a === 'sum') { S.edited = {}; return summarize(); } if (a === 'ai') return refine(); if (a === 'aistop') { S.run++; S.ai2 = ''; draw(); return; }
 if (a === 'sumtx') { const v = $('[data-h=tx]').value; if (!hearPage()) { say('求職者のページを開いてから押してください。', true); return; } S.name = nameOf(); S.text = v; return summarize(); }
 if (a === 'fill') { e.target.disabled = true; if (S.ai2 === 'run') { S.run++; S.ai2 = ''; } try { await fill(); } catch (er) { say('途中で止まりました：' + er.message, true); } draw(); $('.bd').scrollTop = 0; return; }
 if (a === 'copy') { try { await navigator.clipboard.writeText(toText()); say('コピーしました。'); } catch (er) { say('コピーできませんでした。', true); } return; }
@@ -284,11 +304,14 @@ let lastPath = location.pathname;
 const tick = setInterval(() => { const pg = hearPage(); let b = document.getElementById('fshear-launch'); const show = pg && !(box && box.isConnected); if (!show) b?.remove(); else if (!b) { b = document.createElement('button'); b.id = 'fshear-launch'; b.textContent = 'ヒアリング'; b.title = '通話を聞き取って、入力を手伝います'; b.style.cssText = 'position:fixed;right:126px;bottom:18px;z-index:2147483644;border:0;border-radius:18px;background:#067647;color:#fff;padding:8px 14px;font:600 13px/1.3 -apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer'; b.addEventListener('click', () => open()); document.body.appendChild(b); }
 if (b && b.isConnected) { const o = document.getElementById('fsdig-launch'); const r = o && o.getBoundingClientRect(); const want = (r && r.width ? Math.round(innerWidth - r.left + 8) : 18) + 'px'; if (b.style.right !== want) b.style.right = want; }
 if (box && S.on && !box.isConnected) document.body.appendChild(box); // 画面が変わっても消さない
+if (S.mini && !S.na) { const a = window.__fsdigArm; if (!smsOpen() && !(a && (a.clicked || a.done))) { if (++S.miniGone >= 3) { if (a) a.done = true; S.mini = false; S.naManual = false; S.msg = 'SMS送信画面を閉じました。送っていません。'; S.bad = false; if (calm()) draw(); } } else S.miniGone = 0; }
 if (lastPath !== location.pathname) { lastPath = location.pathname; setTimeout(() => { if (box && S.step !== 'rec' && S.step !== 'sum') draw(); }, 900); } }, 700);
 const bye = e => { if (S.on) { e.preventDefault(); e.returnValue = ''; } }; window.addEventListener('beforeunload', bye);
-const H = { ver: VER, open, busy: () => S.on || S.step === 'sum' || !!(box && box.isConnected), destroy() { clearInterval(tick); window.removeEventListener('beforeunload', bye); closeStreams(); box?.remove(); document.getElementById('fshear-launch')?.remove(); }, _t: { S, parse, byRule, grounded, N, sents } };
+const H = { ver: VER, open, busy: () => S.on || S.step === 'sum' || !!(box && box.isConnected), destroy() { clearInterval(tick); window.removeEventListener('beforeunload', bye); closeStreams(); box?.remove(); document.getElementById('fshear-launch')?.remove(); }, _t: { S, parse, byRule, grounded, N, sents, noAnswer } };
 window.__fsHear = H; return H;
 }
+const __one = (window.__fsdigPeek !== true && window.__fsdigOne) || null; if (__one) window.__fsdigOne = null; // ヒアリングの「出なかった」からの依頼
+if (__one && !/^\/(intake|staff)\/[0-9A-Za-z]{16,}/.test(location.pathname)) { try { __one.say('応募者のページを開いてから押してください。', true); __one.end(); } catch (e) {} return; }
 let __hearOnly = false, __hearOn = false;
 try { const hm = /[#&]fs_hear=([01])/.exec(location.hash); if (hm) { if (hm[1] === '1') localStorage.setItem('fsHear.on', '1'); else localStorage.removeItem('fsHear.on'); } __hearOn = HEAR_ALL || localStorage.getItem('fsHear.on') === '1'; } catch (e) {}
 if (!__hearOn) { try { if (window.__fsHear && !window.__fsHear.busy()) { window.__fsHear.destroy(); window.__fsHear = null; } } catch (e) {} }
@@ -1284,13 +1307,34 @@ if (arm.timer) clearInterval(arm.timer); let n = 0; arm.timer = setInterval(() =
 document.addEventListener('click', onClick, true);
 return arm;
 }
-async function followInPage(A, ids, called, say, mode, names) {
+async function runOne(one) { // ヒアリングの「出なかった」：近くの案件を自動で選び、番号つきの案内＋公式LINEの文面を、この人のSMS送信画面に入れる（送信は人が押す）
+const say = (m, bad, manual) => { try { one.say(m, bad, manual); } catch (e) {} };
+try {
+if (quietNow()) { say('22時〜翌朝8時は送れません（送信は22時までのルール）。朝8時以降にお願いします。', true); return; }
+if (!(st.lineUrl || '').trim()) { say('公式LINEのURLが未設定です。', true); return; }
+say('この人の近くの案件を探しています…');
+const A = await readApplicant();
+if (!A.ph) { say('この人の電話番号が読めないため、用意していません。', true); return; }
+if (!A.addr || A.from === 'none' || !isKansaiAddr(A.addr)) { say('住所が関西（市区町村まで分かる人）のときだけ使えます。この人には用意していません。', true); return; }
+let loc = A.loc; if (!loc) { const full = guessAddr(A.addr.replace(/\s+/g, '')); let g = await geocode(full).catch(() => null); if (!g) { const mk = muniKey(full); if (mk && mk !== full) g = await geocode(mk).catch(() => null); } if (g) loc = { lat: g.lat, lng: g.lng }; }
+if (!loc) { say('この人の住所の場所が分からなかったため、用意していません。青い「近くの案件」から住所を入れて送ってください。', true); return; }
+A.loc = loc; const pick = [];
+const pend = load(PENDKEY, []); const hk = fsHankyo(pend.length ? pend : undefined); hk.catch(() => {}); // 押してから数秒のうちに開く（反響管理の小窓）
+{ const cases = await loadCases(); const from = new Date(Date.now() - 30 * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }).replace(/-/g, '/');
+const near = cases.filter(c => c.lat && (c.job === '介護' || c.job === '看護') && (!A.job || c.job === A.job) && (c.d || '') >= from).map(c => ({ c, km: hav(loc, { lat: c.lat, lng: c.lon }) / 1000 })).filter(x => x.km <= 10).sort((a, b) => (b.c.d || '').localeCompare(a.c.d || '') || a.km - b.km);
+const seen = new Set(); for (const { c } of near) { const k = (c.svc || c.ft || '') + '|' + (c.city || cityOf(c.a)); if (seen.has(k)) continue; seen.add(k); pick.push(c); if (pick.length >= 3) break; } // 新しい順に、種類と場所が重ならない3件
+memoApply([{ cases: pick, note: 'x' }]); }
+const say2 = (m, bad, manual) => say((!pick.length && /^文面を入れました/.test(m) ? '近くに30日以内の案件が無かったため、地域の求人の案内文にしました。\n' : '') + m, bad, manual);
+await followInPage(A, pick.map(c => c.id), true, say2, 'line', !!load('fsDig.assist', {}).fnames, { hk, pendN: pend.length });
+} catch (er) { say('エラー：' + er.message, true); } finally { try { one.end(); } catch (e) {} }
+}
+async function followInPage(A, ids, called, say, mode, names, pre) {
 const line = mode === 'line';
 if (quietNow()) { say('22時〜翌朝8時は送れません（送信は22時までのルール）。朝8時以降にお願いします。', true); return; }
 if (!line && !apiOn()) { say('案件ページのサーバーが未設定のため、使えません。', true); return; }
 if (line && !(st.lineUrl || '').trim()) { say('公式LINEのURLが未設定です。', true); return; }
 if (window.__fsdigArm && !window.__fsdigArm.done) { window.__fsdigArm.done = true; }
-const pend = load(PENDKEY, []); const hk = fsHankyo(pend.length ? pend : undefined); hk.catch(() => {}); // クリックの中で呼ぶ（反響管理の小窓）
+const pend = pre ? { length: pre.pendN } : load(PENDKEY, []); const hk = pre ? pre.hk : fsHankyo(pend.length ? pend : undefined); hk.catch(() => {}); // クリックの中で呼ぶ（反響管理の小窓）
 say('確認しています…（配信停止・NGリスト・連絡制限）');
 let cs = []; try { CASES = await loadCases(); cs = CASES.filter(c => ids.includes(c.id)); } catch (er) { say(er.message, true); return; }
 let jobText = ''; const listed = line && cs.length > 0;
@@ -1418,5 +1462,5 @@ $('[data-v=mini]').style.display = 'none'; box.querySelector('.bd').style.displa
 Object.assign(box.style, { top: '16px', bottom: 'auto', right: '16px', left: 'auto', width: '470px' });
 renderQueue();
 }
-if (ASSIST) { if (PEEK) { try { await runPeek(); } catch (e) {} } else await runAssist(); }
+if (ASSIST) { if (PEEK) { try { await runPeek(); } catch (e) {} } else if (__one) await runOne(__one); else await runAssist(); }
 })();

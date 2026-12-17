@@ -253,7 +253,7 @@ return null;
 }
 const css = `#fsdig{position:fixed;top:16px;right:16px;width:470px;max-height:calc(100vh - 32px);overflow:auto;z-index:2147483647;background:#fff;border:1px solid #cfd6e4;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.25);font:13px/1.5 -apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;color:#1d2433}
 #fsdig *{box-sizing:border-box}#fsdig h3{margin:0;font-size:15px}#fsdig .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #e6eaf2;position:sticky;top:0;background:#fff;z-index:1}
-#fsdig .bd{padding:12px 14px}#fsdig .areas{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:6px;margin-bottom:10px}
+#fsdig .bd{padding:12px 14px;background:#f8fafc}#fsdig .areas{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:6px;margin-bottom:10px}
 #fsdig button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #cfd6e4;background:#f6f8fb;padding:7px 8px}#fsdig button.on{background:#1f6feb;color:#fff;border-color:#1f6feb}
 #fsdig .pri{background:#1f6feb;color:#fff;border-color:#1f6feb;width:100%;padding:9px;font-weight:600}#fsdig .pri:disabled,#fsdig button:disabled{opacity:.5;cursor:default}
 #fsdig .row{display:flex;gap:8px;align-items:center;margin:6px 0}#fsdig .row label{flex:1}#fsdig input,#fsdig select,#fsdig textarea{font:inherit;border:1px solid #cfd6e4;border-radius:6px;padding:4px 6px}
@@ -263,6 +263,7 @@ const css = `#fsdig{position:fixed;top:16px;right:16px;width:470px;max-height:ca
 #fsdig .list{max-height:220px;overflow:auto;border:1px solid #e6eaf2;border-radius:8px}
 #fsdig .warn{background:#fff6e5;border:1px solid #f5c26b;border-radius:8px;padding:8px;margin:8px 0}#fsdig .ok{background:#eaf7ee;border:1px solid #8fd19e;border-radius:8px;padding:8px;margin:8px 0}
 #fsdig .steps{display:flex;gap:4px;margin:0 0 10px}#fsdig .steps span{flex:1;text-align:center;font-size:12px;padding:5px 2px;border-radius:6px;background:#f1f3f8;color:#667085}#fsdig .steps span.on{background:#1f6feb;color:#fff;font-weight:600}#fsdig .steps span.done{background:#d6e6ff;color:#1f3b73}#fsdig .bar{height:8px;background:#eef1f6;border-radius:4px;overflow:hidden;margin:6px 0}#fsdig .bar i{display:block;height:100%;background:#1f6feb;width:0;transition:width .3s}#fsdig .hd{cursor:move}#fsdig .sum{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f6f8fb;border-radius:8px;padding:6px 10px;margin:0 0 8px}#fsdig .mini{display:none;padding:10px 14px}#fsdig .mini .row button{flex:1}#fsdig .q.next{border-color:#1f6feb;box-shadow:0 0 0 2px #d6e6ff}
+#fsdig .sec{border:1px solid #e6eaf2;border-radius:10px;padding:10px 12px;margin:0 0 10px;background:#fff}#fsdig .sec>h4{margin:0 0 8px;font-size:13px;font-weight:700;color:#1f3b73;display:flex;align-items:center;gap:6px}#fsdig .sec>h4 i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#1f6feb;color:#fff;font-size:12px}#fsdig .or{display:flex;align-items:center;gap:8px;color:#98a2b3;font-size:12px;margin:0 0 10px}#fsdig .or:before,#fsdig .or:after{content:'';flex:1;border-top:1px solid #e6eaf2}#fsdig .sub{margin:12px 0 4px;padding-top:8px;border-top:1px dashed #e6eaf2;font-weight:700;font-size:12px;color:#475467}#fsdig details .sub:first-of-type{border-top:0;padding-top:0;margin-top:6px}#fsdig .row label{color:#344054}#fsdig .row .hint,#fsdig .hint{display:block;color:#98a2b3;font-size:11px;line-height:1.4}#fsdig details>summary{color:#344054;padding:2px 0}#fsdig details[open]>summary{margin-bottom:6px}#fsdig .sec .row:last-child{margin-bottom:0}#fsdig .ghost{width:100%;background:#fff}#fsdig .adv{margin-top:12px}#fsdig [data-v=setup][style*="none"]~.adv{display:none}
 #fsdig .q{border:1px solid #e6eaf2;border-radius:8px;padding:8px;margin:6px 0}#fsdig .q.done{opacity:.55}#fsdig .q pre{white-space:pre-wrap;word-break:break-all;margin:4px 0;font:12px/1.5 inherit;background:#f6f8fb;padding:6px;border-radius:6px}`;
 const cssM = `@media (max-width:640px){#fsdig{top:auto!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;max-height:86vh;border-radius:16px 16px 0 0;font-size:15px}#fsdig button{padding:11px 10px;min-height:44px}#fsdig input,#fsdig select,#fsdig textarea{font-size:16px;padding:8px}#fsdig input[type=number]{width:84px}#fsdig input[type=checkbox]{width:20px;height:20px}#fsdig .areas{grid-template-columns:1fr 1fr}#fsdig .row{flex-wrap:wrap}#fsdig .hd{cursor:default}#fsdig .list{max-height:38vh}#fsdig td,#fsdig th{padding:7px 4px}}`;
 
@@ -376,9 +377,12 @@ ${window.__fsdigMorning ? '<div class="warn" data-v="mprompt"><b>朝の準備</b
 <div class="sum" data-v="sum" style="display:none"><span data-v="sumtxt"></span><button data-a="edit">条件を変える</button></div>
 <div data-v="setup">
 ${HASH.tel && FOLLOW ? `<div class="warn" data-v="follownote">「近くの案件」から開きました：<b>${esc(FOLLOW.name || HASH.tel)}</b> さん1人あてに、選んだ案件${FOLLOW.ids.length}件のフォームを用意します。自動で始まらないときは「候補を作る」を押してください。</div>` : HASH.tel ? `<div class="warn">反響管理から開きました：電話番号 <b>${esc(HASH.tel)}</b> の人だけで候補を作ります（エリアは関係なし）。</div>` : ''}
-<div class="row" style="margin:0 0 6px"><button class="pri" data-a="cases" style="flex:1">案件から送る（複数選んで束ねる）</button></div>
-<div class="row" style="margin:0 0 10px"><button data-a="freshrun" style="flex:1">新着案件でワンタップ（昨日・今日の案件を自動で束ねる）</button></div>
-<p class="muted" style="margin:0 0 6px">エリアや住所から送るときは、ここから</p>
+<div class="sec"><h4><i>A</i>案件から送る</h4>
+<div class="row" style="margin:0 0 6px"><button class="pri" data-a="cases" style="flex:1">案件を選んで送る</button></div>
+<div class="row" style="margin:0"><button class="ghost" data-a="freshrun" style="flex:1">新着案件でワンタップ<span class="hint">昨日・今日の案件を自動で束ねます</span></button></div>
+</div>
+<div class="or">または</div>
+<div class="sec"><h4><i>B</i>エリア・住所から送る</h4>
 <div class="areas">${AREAS.map(a => `<button data-area="${a}" class="${a === st.area ? 'on' : ''}" title="${esc(AREA_DESC[a])}">${BRANCH_LABEL[a]}</button>`).join('')}</div>
 <p class="muted" data-v="areadesc" style="margin:-4px 0 8px">${esc(AREA_DESC[st.area])}</p>
 <div data-v="radrow" style="display:${st.area === '距離' ? '' : 'none'}">
@@ -386,32 +390,41 @@ ${HASH.tel && FOLLOW ? `<div class="warn" data-v="follownote">「近くの案件
 <p class="muted" data-v="centerres" style="margin:-2px 0 2px"></p>
 <p data-v="caseres" style="margin:0 0 6px"></p>
 </div>
-<div class="row"><label>年齢（この幅の人だけ。年齢不明の人は残します）</label><input type="number" data-f="ageMin" value="${esc(st.flt.ageMin)}" style="width:60px"> 〜 <input type="number" data-f="ageMax" value="${esc(st.flt.ageMax)}" style="width:60px"> 歳</div>
-<div class="row"><label>最近連絡・送信した人を外す（0で外さない）</label><input type="number" data-k="gapDays" value="${st.gapDays}" min="0" style="width:60px"> 日以内</div>
-<div class="row"><label>送る人数（1000人まで）</label><input type="number" data-k="count" value="${st.count}" min="1" max="1000"> 人</div>
-<div class="row" data-v="bycityrow" style="display:${st.area === '距離' ? 'none' : ''}"><label><input type="checkbox" data-k="byCity" ${st.byCity ? 'checked' : ''}> 住んでいる市区町村と職種ごとに、文面とリンクを変える</label></div>
-<div class="ok" style="margin:6px 0"><b>必ず外す人</b>：実施待ち（職見待ち）／内定待ち／内定者／稼働中／稼働終了／アテンドから${st.attDays}日以内の人／FIX待ち（${st.fixWeeks}週間以内）／NGリスト（${BUILTIN.length + st.ex.length}人）・NG系のタグやメモ／配信停止／エントリー済み（${st.entryDays}日以内）／案件から送るときは応募職種がちがう人${st.gapDays ? '／' + st.gapDays + '日以内に連絡・送信した人' : ''}</div>
+<div class="row"><label>年齢<span class="hint">年齢不明の人は残します</span></label><input type="number" data-f="ageMin" value="${esc(st.flt.ageMin)}" style="width:60px"> 〜 <input type="number" data-f="ageMax" value="${esc(st.flt.ageMax)}" style="width:60px"> 歳</div>
+<div class="row"><label>最近連絡した人を外す<span class="hint">0で外さない</span></label><input type="number" data-k="gapDays" value="${st.gapDays}" min="0" style="width:60px"> 日以内</div>
+<div class="row"><label>送る人数<span class="hint">1000人まで</span></label><input type="number" data-k="count" value="${st.count}" min="1" max="1000"> 人</div>
+<div class="row" data-v="bycityrow" style="display:${st.area === '距離' ? 'none' : ''}"><label><input type="checkbox" data-k="byCity" ${st.byCity ? 'checked' : ''}> 市区町村・職種ごとに文面とリンクを変える</label></div>
+<details style="background:#eaf7ee;border-color:#8fd19e"><summary>必ず外す人（自動で外れます）</summary><div class="muted" style="color:#1d2433">実施待ち（職見待ち）／内定待ち／内定者／稼働中／稼働終了／アテンドから${st.attDays}日以内の人／FIX待ち（${st.fixWeeks}週間以内）／NGリスト（${BUILTIN.length + st.ex.length}人）・NG系のタグやメモ／配信停止／エントリー済み（${st.entryDays}日以内）／案件から送るときは応募職種がちがう人${st.gapDays ? '／' + st.gapDays + '日以内に連絡・送信した人' : ''}</div></details>
+</div>
+</div>
+<button class="pri" data-a="run">候補を作る</button>
+<button class="ghost" data-a="morning" style="margin-top:6px">朝の準備<span class="hint">新着案件 × 近くの候補をまとめて見る</span></button>
+<div class="adv">
 <details><summary>詳しい設定</summary>
+<p class="sub">送り方</p>
 <div class="row"><label>配信日（空なら今日）</label><input type="date" data-k="sendDate" value="${esc(st.sendDate)}"></div>
 <div class="row"><label><input type="checkbox" data-k="one" ${st.one ? 'checked' : ''}> 全員に同じ文面で、1回で一斉送信する</label></div>
 <div class="row"><input data-v="look" placeholder="住所を入れると振り分け先を表示（例：大阪市阿倍野区）" style="flex:1"><span data-v="lookres" class="muted" style="min-width:90px"></span></div>
-<div class="row"><label>朝の通知の時刻（平日。空にすると通知しません）</label><input type="time" data-k="morningTime" value="${esc(st.morningTime)}"></div>
+<p class="sub">新着・朝の通知</p>
+<div class="row"><label>朝の通知の時刻<span class="hint">平日。空にすると通知しません</span></label><input type="time" data-k="morningTime" value="${esc(st.morningTime)}"></div>
 <div class="row"><label>新着として扱う日数</label><input type="number" data-k="newDays" value="${st.newDays}"> 日前から</div>
-<div class="row"><label>市区町村ごとに分けるとき、これより少ない所は府県でまとめる</label><input type="number" data-k="minGroup" value="${st.minGroup}" min="1"> 人</div>
-<div class="row"><label>1回の送信で送る人数（多いとDuoがエラーを出すことがあります）</label><input type="number" data-k="batch" value="${st.batch}" min="1" max="1000"> 人ずつ</div>
+<p class="sub">人数の分け方</p>
+<div class="row"><label>市区町村ごとに分けるときの最少人数<span class="hint">これより少ない所は府県でまとめます</span></label><input type="number" data-k="minGroup" value="${st.minGroup}" min="1"> 人</div>
+<div class="row"><label>1回の送信で送る人数<span class="hint">多いとDuoがエラーを出すことがあります</span></label><input type="number" data-k="batch" value="${st.batch}" min="1" max="1000"> 人ずつ</div>
+<p class="sub">外す条件</p>
 <div class="row"><label>アテンドから送らない日数</label><input type="number" data-k="attDays" value="${st.attDays}"> 日</div>
 <div class="row"><label>FIX待ちを外す期間</label>配信日の<input type="number" data-k="fixWeeks" value="${st.fixWeeks}" style="width:56px">週間前から</div>
 <div class="row"><label>このタグが付いた人も除外</label><input data-k="tag" value="${esc(st.tag)}" style="width:140px"></div>
-<p class="muted" style="margin:10px 0 2px"><b>案件から送る（案件束）</b></p>
-<div class="row"><label>施設どうしがこの距離以内なら同じ束にする</label><input type="number" data-k="bundleKm" value="${st.bundleKm}" min="0.5" step="0.5" style="width:60px"> km</div>
-<div class="row"><label>応募（フォーム回答）の通知を受けるメール</label><input data-k="sender" value="${esc(st.sender)}" style="width:220px"></div>
-<div class="row"><label>フォームで送るときの文面（施設名は入れない。{場所} {職種} {件数} {勤務}（夜勤専従の／日勤のみの など）が使えます。社名・リンク・返信不可の案内は自動）</label></div><textarea data-k="bundleText" style="height:56px">${esc(st.bundleText)}</textarea>
-<div class="row"><label>案件束の文面の最後</label><input data-k="bundleStop" value="${esc(st.bundleStop)}" style="width:100%"></div>
-<div class="row"><label>公式LINEのID（文面で送るとき。合言葉が入った状態でトークが開くリンクになります）</label><input data-k="lineId" value="${esc(st.lineId)}" style="width:140px" placeholder="@585hcxxz"></div>
+<p class="sub">案件から送るとき</p>
+<div class="row"><label>同じ束にする距離<span class="hint">施設どうしがこの距離以内なら1つにまとめます</span></label><input type="number" data-k="bundleKm" value="${st.bundleKm}" min="0.5" step="0.5" style="width:60px"> km</div>
+<div class="row"><label>応募の通知を受けるメール</label><input data-k="sender" value="${esc(st.sender)}" style="width:220px"></div>
+<div class="row"><label>フォームで送るときの文面<span class="hint">施設名は入れない。{場所} {職種} {件数} {勤務}（夜勤専従の／日勤のみの など）が使えます。社名・リンク・返信不可の案内は自動で付きます</span></label></div><textarea data-k="bundleText" style="height:56px">${esc(st.bundleText)}</textarea>
+<div class="row"><label>案件束の文面の最後</label></div><input data-k="bundleStop" value="${esc(st.bundleStop)}" style="width:100%">
+<div class="row"><label>公式LINEのID<span class="hint">文面で送るときに使います</span></label><input data-k="lineId" value="${esc(st.lineId)}" style="width:140px" placeholder="@585hcxxz"></div>
 <div class="row"><label>IDを空にしたときに使う友だち追加URL</label></div><input data-k="lineUrl" value="${esc(st.lineUrl)}" style="width:100%" placeholder="https://lin.ee/…">
-<div class="row"><label>文面で送るときのひな形（{場所} {職種} {件数} {LINE}。束ごとに書き換えられます）</label></div><textarea data-k="textTpl" style="height:96px">${esc(st.textTpl)}</textarea>
+<div class="row"><label>文面で送るときのひな形<span class="hint">{場所} {職種} {件数} {LINE} が使えます。束ごとに書き換えられます</span></label></div><textarea data-k="textTpl" style="height:96px">${esc(st.textTpl)}</textarea>
 <div class="row"><label>文面で送るときの最後の行</label></div><input data-k="textStop" value="${esc(st.textStop)}" style="width:100%">
-<div class="row"><label>案件ページサーバーのURL（…/exec。管理者が設定）</label></div><input data-k="api" value="${esc(st.api)}" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec">
+<div class="row"><label>案件ページサーバーのURL<span class="hint">…/exec。管理者が設定します</span></label></div><input data-k="api" value="${esc(st.api)}" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec">
 <p class="muted">同じ人の複数の登録は電話番号でまとめ、1つでも当てはまれば外します。連絡制限の人はDuoが送信時にも外します。</p>
 </details>
 <details><summary>NGリストに追加（<span data-v="exn">${st.ex.length}</span>件）</summary>
@@ -420,20 +433,19 @@ ${HASH.tel && FOLLOW ? `<div class="warn" data-v="follownote">「近くの案件
 <div class="row"><button data-a="exsave">保存</button><button data-a="exexport">書き出し</button><button data-a="eximport">読み込み</button></div>
 </details>
 <details><summary>文面の設定</summary>
-<div class="row"><label>「住所から○km」の文面（{場所} に中心の市区町村、{職種} に案件の職種が入ります）</label></div>
+<div class="row"><label>「住所から○km」の文面<span class="hint">{場所} に中心の市区町村、{職種} に案件の職種が入ります</span></label></div>
 <textarea data-k="radText" style="height:56px">${esc(st.radText)}</textarea>
-<div class="row"><label>エリアで送るときの文面（【ファーストスタッフィング】・リンク・配信停止の案内は自動で付きます）</label></div>
+<p class="sub">エリアで一斉送信するとき</p>
+<div class="row"><label><input type="checkbox" data-k="oneFable" ${st.oneFable ? 'checked' : ''}> 3つの文面（A 寄り添い／B 短め／C 具体的）で3等分して送る<span class="hint">オンのあいだ、下の「自分で書く文面」は使いません</span></label></div>
+<div class="row"><label>自分で書く文面<span class="hint">【ファーストスタッフィング】・リンク・配信停止の案内は自動で付きます</span></label></div>
 <textarea data-k="oneText" style="height:70px">${esc(st.oneText)}</textarea>
-<div class="row"><label><input type="checkbox" data-k="oneFable" ${st.oneFable ? 'checked' : ''}> 一斉送信はFableの3文面（A 寄り添い／B 短め／C 具体的）で3等分して送る（上の文面は使いません）</label></div>
 <p class="muted" data-v="onelen"></p>
-<div class="row"><label>文面の最後に入れる配信停止の案内</label></div>
+<div class="row"><label>配信停止の案内<span class="hint">文面の最後に入ります</span></label></div>
 <input data-k="stopText" value="${esc(st.stopText)}" style="width:100%">
-<p class="muted">70文字ごとに1通。今の案内で、どの文面も140文字以内（2通分）です。案内を長くすると3通分になることがあります（各文面の横に通数が出ます）。</p>
+<p class="muted">70文字ごとに1通。層ごとの文面は140文字以内（2通分）、3つの文面はAとCが5通分・Bが3通分です（各文面の横に通数が出ます）。</p>
 <p class="muted">文面は層ごとにA/Bの2案。リンクの src で層とA/Bを区別します（例 dk4a＝京都・奈良／層4／A）。</p>
 </details>
 </div>
-<button class="pri" data-a="run">候補を作る</button>
-<button data-a="morning" style="width:100%;margin-top:6px">新着案件 × 近くの候補をまとめて見る（朝の準備）</button>
 <div data-v="hk" class="muted" style="margin-top:6px"></div>
 <div data-v="out"></div>
 <details style="margin-top:10px"><summary>送信の記録（<span data-v="logn">${sendLog.length}</span>件）</summary>

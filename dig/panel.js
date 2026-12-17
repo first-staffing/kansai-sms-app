@@ -1,5 +1,5 @@
 (async () => {
-const VER = '8.9';
+const VER = '9.0';
 const KEY = 'fsDig.v1';
 const LOGKEY = 'fsDig.log';
 if (!/duo\.arrove\.jp$/.test(location.hostname)) { alert('Arrove Duo の画面で押してください'); return; }
@@ -42,7 +42,7 @@ const HASH = fsHankyoHash();
 const PENDKEY = 'fsDig.pending'; // 反響管理に送れなかった送信記録
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
 const save = (k, o) => { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} };
-const st = Object.assign({ area: '距離', center: '', km: 10, attDays: 7, job: '', caseName: '', caseAddr: '', caseLL: null, jobOnly: true, gapDays: 3, byCity: false, minGroup: 20, batch: 300, newDays: 2, morningTime: '08:45', radText: '{場所}で{職種}の求人が出ました。', maxAge: 62, count: 300, cool: 30, tag: '掘り起こしNG', ex: [], sendDate: '', fixWeeks: 1, stopText: '※返信不可。配信停止→ https://forms.gle/6g1nGdNcd5bzgp986', cities: {}, entryDays: 90, one: true, oneFable: true, oneText: 'お久しぶりです。看護・介護の求人が増えました。', api: '', apiKey: '', bundleKm: 5, sender: 't-sugimoto@kikari.co.jp', namesInText: false, bundleText: 'お久しぶりです。{場所}で{職種}の案件が出ました！', bundleStop: '※返信不可。配信停止は上のページから', selCases: [], bundleMode: 'form', lineUrl: 'https://lin.ee/sTzY5C5', lineId: '@585hcxxz', textTpl: 'お久しぶりです。{場所}で{職種}の求人が出ました。\n（ここに条件を書く。例：夜勤専従・1回◯円・月◯回〜）\n施設名などの詳細は公式LINEでお伝えします。下を押してLINEからお気軽にどうぞ↓\n{LINE}', textStop: '※このSMSは送信専用です（返信不可）。配信停止→ https://forms.gle/6g1nGdNcd5bzgp986' }, load(KEY, {}));
+const st = Object.assign({ area: '距離', center: '', km: 10, attDays: 7, job: '', caseName: '', caseAddr: '', caseLL: null, jobOnly: true, gapDays: 3, byCity: false, minGroup: 20, batch: 300, newDays: 2, morningTime: '08:45', radText: '{場所}で{職種}の求人が出ました。', maxAge: 62, count: 300, cool: 30, tag: '掘り起こしNG', ex: [], sendDate: '', fixWeeks: 1, stopText: '※返信不可。配信停止→ https://forms.gle/6g1nGdNcd5bzgp986', cities: {}, entryDays: 90, one: true, oneFable: true, oneDest: 'lp', qUrl: 'https://first-staffing.github.io/kansai-sms-app/q', oneText: 'お久しぶりです。看護・介護の求人が増えました。', api: '', apiKey: '', bundleKm: 5, sender: 't-sugimoto@kikari.co.jp', namesInText: false, bundleText: 'お久しぶりです。{場所}で{職種}の案件が出ました！', bundleStop: '※返信不可。配信停止は上のページから', selCases: [], bundleMode: 'form', lineUrl: 'https://lin.ee/sTzY5C5', lineId: '@585hcxxz', textTpl: 'お久しぶりです。{場所}で{職種}の求人が出ました。\n（ここに条件を書く。例：夜勤専従・1回◯円・月◯回〜）\n施設名などの詳細は公式LINEでお伝えします。下を押してLINEからお気軽にどうぞ↓\n{LINE}', textStop: '※このSMSは送信専用です（返信不可）。配信停止→ https://forms.gle/6g1nGdNcd5bzgp986' }, load(KEY, {}));
 if (!Array.isArray(st.selCases)) st.selCases = [];
 if (st.bundleText === 'お久しぶりです。{場所}で{勤務}{職種}の案件が出ました！') st.bundleText = 'お久しぶりです。{場所}で{職種}の案件が出ました！';
 if (!st.v84) { st.namesInText = false; if (st.bundleText === 'お久しぶりです。{場所}で{職種}の求人が{件数}件出ました{施設}。') st.bundleText = 'お久しぶりです。{場所}で{職種}の案件が出ました！'; st.v84 = true; }
@@ -139,15 +139,30 @@ const SEG = {
 5: { name: '未接触', a: 'ご応募ありがとうございました。ご案内が遅くなり失礼しました。新着求人をご覧ください。', b: 'ご応募ありがとうございました。勤務地や日数など、ご希望の条件で求人を探せます。' },
 6: { name: '休眠', a: '以前ご応募いただいた方へ。看護・介護の新着求人を掲載中です。ぜひご覧ください。', b: '以前ご応募いただいた方へ。短い時間や少ない日数など、今の生活に合う働き方を探せます。' },
 };
-const FAB = {
-a: { name: 'A 寄り添い', t: '【ファーストスタッフィング】\n以前はご応募いただき、ありがとうございました。\nその後、お仕事探しはいかがですか？\n\n{エリア}で、介護・看護のお仕事が出ています。\nブランクのある方も、「今すぐではないけど気になる」という方も、条件を見るだけで大丈夫です。\n\n▼ご自宅近くのお仕事を見る（1分ほど）\n{URL}\n\n気になるお仕事があれば、ページからお気軽にエントリーください。担当からご連絡します。\n※送信専用の番号のため、ご返信が受け取れません。お手数ですがページからお願いします。{停止}' },
-b: { name: 'B 短め', t: '【ファーストスタッフィング】\n以前ご応募いただいた方へ。{エリア}で介護・看護のお仕事が出ています。見るだけでも歓迎です。\n▼お近くのお仕事（1分）\n{URL}\n※送信専用です。ご希望はページからどうぞ。{停止}' },
-c: { name: 'C 具体的', t: '【ファーストスタッフィング】\n以前ご応募いただいた方へ、{エリア}の介護・看護のお仕事のご案内です。\n\n・ご自宅から近い施設を優先してご紹介\n・週の日数や時間帯のご希望もご相談OK\n・始める時期は、すぐでも少し先でも大丈夫\n\n「まず条件だけ見てみたい」も歓迎です。\n\n▼お近くのお仕事を見る（1分ほど）\n{URL}\n\n気になるお仕事があれば、ページからエントリーください。担当よりご連絡します。\n※送信専用の番号のため、ご返信は受け取れません。ページでお待ちしています。{停止}' },
+const FAB_HEAD = {
+a: '【ファーストスタッフィング】\n以前はご応募いただき、ありがとうございました。\nその後、お仕事探しはいかがですか？\n\n{エリア}で、介護・看護のお仕事が出ています。\n',
+b: '【ファーストスタッフィング】\n以前ご応募いただいた方へ。{エリア}で介護・看護のお仕事が出ています。',
+c: '【ファーストスタッフィング】\n以前ご応募いただいた方へ、{エリア}の介護・看護のお仕事のご案内です。\n\n・ご自宅から近い施設を優先してご紹介\n・週の日数や時間帯のご希望もご相談OK\n・始める時期は、すぐでも少し先でも大丈夫\n\n',
 };
+const FAB = {
+a: { name: 'A 寄り添い', lp: 'ブランクのある方も、「今すぐではないけど気になる」という方も、条件を見るだけで大丈夫です。\n\n▼ご自宅近くのお仕事を見る（1分ほど）\n{URL}\n\n気になるお仕事があれば、ページからお気軽にエントリーください。担当からご連絡します。\n※送信専用の番号のため、ご返信が受け取れません。お手数ですがページからお願いします。',
+line: 'ブランクのある方も、「今すぐではないけど気になる」という方も、ご相談だけで大丈夫です。\n\n▼公式LINEはこちら\n{URL}\n\n友だち追加のあと、お名前を送ってください。担当からご連絡します。\n※送信専用の番号のため、ご返信が受け取れません。お手数ですがLINEからお願いします。',
+q: 'ブランクのある方も、「今すぐではないけど気になる」という方も、ご希望を教えていただくだけで大丈夫です。\n\n▼30秒アンケートはこちら\n{URL}\n\nお答えいただいた内容に合わせて、担当からお仕事をご案内します。\n※送信専用の番号のため、ご返信が受け取れません。お手数ですがアンケートからお願いします。' },
+b: { name: 'B 短め', lp: '見るだけでも歓迎です。\n▼お近くのお仕事（1分）\n{URL}\n※送信専用です。ご希望はページからどうぞ。',
+line: 'ご相談だけでも歓迎です。\n▼公式LINE（追加してお名前を送ってください）\n{URL}\n※送信専用です。ご連絡はLINEからどうぞ。',
+q: 'ご希望だけでもお聞かせください。\n▼30秒アンケート\n{URL}\n※送信専用です。ご希望はアンケートからどうぞ。' },
+c: { name: 'C 具体的', lp: '「まず条件だけ見てみたい」も歓迎です。\n\n▼お近くのお仕事を見る（1分ほど）\n{URL}\n\n気になるお仕事があれば、ページからエントリーください。担当よりご連絡します。\n※送信専用の番号のため、ご返信は受け取れません。ページでお待ちしています。',
+line: '「まず話だけ聞いてみたい」も歓迎です。\n\n▼公式LINEはこちら\n{URL}\n\n友だち追加のあと、お名前を送ってください。担当よりご連絡します。\n※送信専用の番号のため、ご返信は受け取れません。LINEでお待ちしています。',
+q: '「まず希望だけ伝えておきたい」も歓迎です。\n\n▼30秒アンケートはこちら\n{URL}\n\nお答えいただいた内容に合わせて、担当よりお仕事をご案内します。\n※送信専用の番号のため、ご返信は受け取れません。アンケートでお待ちしています。' },
+};
+const DEST = () => (st.oneDest === 'line' || st.oneDest === 'q') ? st.oneDest : 'lp';
+const DEST_NAME = { lp: '案件ページ', line: '公式LINE', q: '30秒アンケート' };
+const destUrl = () => DEST() === 'line' ? (st.lineUrl || '').trim() || 'https://lin.ee/PwgY3Pz' : (st.qUrl || '').trim() || 'https://first-staffing.github.io/kansai-sms-app/q';
+const DEST_LEAD = { line: '公式LINEはこちら↓', q: '30秒アンケートはこちら↓' };
 const fabStop = () => { const m = (st.stopText || '').match(/https?:\/\/\S+/); return m ? '\n配信停止はこちら→ ' + m[0] : ''; };
 const FAB_ON = () => !!st.oneFable && !RAD();
 const SEG_GAP = { 1: 60, 2: 45, 3: 45, 4: 60, 5: 30, 6: 90 }; // 掘り起こしSMSを次に送れるまでの日数
-const msgFor = (seg, ab, areaKey) => { const rad = RAD(); const src = 'd' + AREA_CODE[rad ? curArea() : (areaKey || curArea())] + seg + ab; const stop = (st.stopText || '').trim(); const place = (CENTER && CENTER.label) || (st.center || '').replace(/^(京都府|大阪府|兵庫県|奈良県|滋賀県|和歌山県)/, '') || 'お住まいの地域'; if (seg === 0 && FAB[ab] && !rad) { const ak = areaKey || curArea(); const area = ak === '距離' ? 'お近く' : ak; const url = 'https://fs-kansai-line.pages.dev/?src=' + src; return { src, text: FAB[ab].t.split('{エリア}').join(area).split('{URL}').join(url).split('{停止}').join(fabStop()) }; } const body = seg === 0 ? (rad ? (st.radText || '').trim().split('{場所}').join(place).split('{職種}').join((st.job === '介護' || st.job === '看護') ? st.job : '') : (st.oneText || '').trim()) : SEG[seg][ab]; let q = ''; if (rad && CENTER && PREF_PARAM[CENTER.pref]) { q = '&pref=' + PREF_PARAM[CENTER.pref]; const code = MUNI[CENTER.pref + CENTER.label]; if (code) q += '&c=' + code; if (st.job === '介護' || st.job === '看護') q += '&j=' + (st.job === '介護' ? 'k' : 'n'); } return { src, text: '【ファーストスタッフィング】' + body + '\n気になる方は↓\nhttps://fs-kansai-line.pages.dev/?src=' + src + q + (stop ? '\n' + stop : '') }; };
+const msgFor = (seg, ab, areaKey) => { const rad = RAD(); const src = 'd' + AREA_CODE[rad ? curArea() : (areaKey || curArea())] + seg + ab; const stop = (st.stopText || '').trim(); const place = (CENTER && CENTER.label) || (st.center || '').replace(/^(京都府|大阪府|兵庫県|奈良県|滋賀県|和歌山県)/, '') || 'お住まいの地域'; if (seg === 0 && FAB[ab] && !rad) { const ak = areaKey || curArea(); const area = ak === '距離' ? 'お近く' : ak; const d = DEST(); const url = d === 'lp' ? 'https://fs-kansai-line.pages.dev/?src=' + src : destUrl(); return { src, text: (FAB_HEAD[ab] + FAB[ab][d] + '{停止}').split('{エリア}').join(area).split('{URL}').join(url).split('{停止}').join(fabStop()) }; } const body = seg === 0 ? (rad ? (st.radText || '').trim().split('{場所}').join(place).split('{職種}').join((st.job === '介護' || st.job === '看護') ? st.job : '') : (st.oneText || '').trim()) : SEG[seg][ab]; let q = ''; if (rad && CENTER && PREF_PARAM[CENTER.pref]) { q = '&pref=' + PREF_PARAM[CENTER.pref]; const code = MUNI[CENTER.pref + CENTER.label]; if (code) q += '&c=' + code; if (st.job === '介護' || st.job === '看護') q += '&j=' + (st.job === '介護' ? 'k' : 'n'); } if (DEST() !== 'lp') return { src, text: '【ファーストスタッフィング】' + body + '\n' + DEST_LEAD[DEST()] + '\n' + destUrl() + (stop ? '\n' + stop : '') }; return { src, text: '【ファーストスタッフィング】' + body + '\n気になる方は↓\nhttps://fs-kansai-line.pages.dev/?src=' + src + q + (stop ? '\n' + stop : '') }; };
 const dec = (t) => { const a = JSON.parse(t.split('\n')[0]); const memo = new Map(); const h = (i) => { if (i === -5) return null; if (i < 0) return undefined; if (memo.has(i)) return memo.get(i); const v = a[i]; let out; if (Array.isArray(v)) { if (v[0] === 'D' && v.length === 2) out = v[1]; else { out = []; memo.set(i, out); for (const x of v) out.push(h(x)); } } else if (v && typeof v === 'object') { out = {}; memo.set(i, out); for (const [k, x] of Object.entries(v)) out[a[+k.slice(1)]] = h(x); } else out = v; memo.set(i, out); return out; }; return h(0); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const setV = (el, v) => { const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
@@ -392,6 +407,7 @@ ${HASH.tel && FOLLOW ? `<div class="warn" data-v="follownote">「近くの案件
 </div>
 <div class="row"><label>年齢<span class="hint">年齢不明の人は残します</span></label><input type="number" data-f="ageMin" value="${esc(st.flt.ageMin)}" style="width:60px"> 〜 <input type="number" data-f="ageMax" value="${esc(st.flt.ageMax)}" style="width:60px"> 歳</div>
 <div class="row"><label>最近連絡した人を外す<span class="hint">0で外さない</span></label><input type="number" data-k="gapDays" value="${st.gapDays}" min="0" style="width:60px"> 日以内</div>
+<div class="row"><label>誘導先<span class="hint">SMSのリンクを押したときに開く先</span></label><select data-k="oneDest"><option value="lp" ${DEST() === 'lp' ? 'selected' : ''}>案件ページ</option><option value="line" ${DEST() === 'line' ? 'selected' : ''}>公式LINE</option><option value="q" ${DEST() === 'q' ? 'selected' : ''}>30秒アンケート</option></select></div>
 <div class="row"><label>送る人数<span class="hint">1000人まで</span></label><input type="number" data-k="count" value="${st.count}" min="1" max="1000"> 人</div>
 <div class="row" data-v="bycityrow" style="display:${st.area === '距離' ? 'none' : ''}"><label><input type="checkbox" data-k="byCity" ${st.byCity ? 'checked' : ''}> 市区町村・職種ごとに文面とリンクを変える</label></div>
 <details style="background:#eaf7ee;border-color:#8fd19e"><summary>必ず外す人（自動で外れます）</summary><div class="muted" style="color:#1d2433">実施待ち（職見待ち）／内定待ち／内定者／稼働中／稼働終了／アテンドから${st.attDays}日以内の人／FIX待ち（${st.fixWeeks}週間以内）／NGリスト（${BUILTIN.length + st.ex.length}人）・NG系のタグやメモ／配信停止／エントリー済み（${st.entryDays}日以内）／案件から送るときは応募職種がちがう人${st.gapDays ? '／' + st.gapDays + '日以内に連絡・送信した人' : ''}</div></details>
@@ -440,6 +456,8 @@ ${HASH.tel && FOLLOW ? `<div class="warn" data-v="follownote">「近くの案件
 <div class="row"><label>自分で書く文面<span class="hint">【ファーストスタッフィング】・リンク・配信停止の案内は自動で付きます</span></label></div>
 <textarea data-k="oneText" style="height:70px">${esc(st.oneText)}</textarea>
 <p class="muted" data-v="onelen"></p>
+<div class="row"><label>30秒アンケートのURL<span class="hint">誘導先が「30秒アンケート」のときに入ります</span></label></div>
+<input data-k="qUrl" value="${esc(st.qUrl)}" style="width:100%">
 <div class="row"><label>配信停止の案内<span class="hint">文面の最後に入ります</span></label></div>
 <input data-k="stopText" value="${esc(st.stopText)}" style="width:100%">
 <p class="muted">70文字ごとに1通。層ごとの文面は140文字以内（2通分）、3つの文面はAとCが5通分・Bが3通分です（各文面の横に通数が出ます）。</p>
@@ -470,7 +488,7 @@ try { window.postMessage({ fsdig: 'time', time: st.morningTime || '' }, location
 box.addEventListener('change', e => {
 if (e.target.dataset.f !== undefined) { st.flt[e.target.dataset.f] = e.target.value; box.querySelectorAll('[data-f]').forEach(el => { if (el !== e.target && el.dataset.f === e.target.dataset.f) el.value = e.target.value; }); save(KEY, st); if (last) renderPick(); return; }
 if (e.target.dataset.fseg) { const n = Number(e.target.dataset.fseg); st.flt.segs = e.target.checked ? [...new Set([...st.flt.segs, n])] : st.flt.segs.filter(x => x !== n); save(KEY, st); if (last) renderPick(); return; }
-if (e.target.dataset.k) { persist(); if (/^(count|batch|byCity|minGroup|one|oneFable|oneText|stopText|radText|namesInText|bundleText|bundleStop|api|apiKey|lineUrl|lineId|textTpl|textStop)$/.test(e.target.dataset.k) && last) renderPick();
+if (e.target.dataset.k) { persist(); if (/^(count|batch|byCity|minGroup|one|oneFable|oneDest|oneText|stopText|radText|namesInText|bundleText|bundleStop|api|apiKey|lineUrl|lineId|textTpl|textStop)$/.test(e.target.dataset.k) && last) renderPick();
 if (e.target.dataset.k === 'gapDays' && last) out.insertAdjacentHTML('afterbegin', '<div class="warn">日数を変えました。「条件を変える」→「候補を作る」で作り直すと反映されます。</div>');
 if (e.target.dataset.k === 'center') { if (st.center !== st.caseAddr) { st.caseName = ''; st.caseAddr = ''; st.job = ''; st.caseLL = null; save(KEY, st); showCase(); } checkCenter(); } }
 if (e.target.dataset.city !== undefined && last) { const all = [...new Set(last.cand.map(c => cityOf(c.addr)))]; const cur = new Set(Array.isArray(st.cities[st.area]) ? st.cities[st.area] : all); if (e.target.checked) cur.add(e.target.dataset.city); else cur.delete(e.target.dataset.city); setCities([...cur]); }
@@ -1010,8 +1028,8 @@ for (let sg = 1; sg <= 6 && picked.length < N; sg++) { const inSeg = pool.filter
 lastPicked = picked; window.__fsdigPicked = picked.map(p => p.ph);
 queue = [];
 if (HASH.tel) { if (picked.length) { const r = picked[0]; const pref = KANSAI.find(p => (r.addr || '').startsWith(p)) || ''; const mk = pref ? muniKey(r.addr) : null; const label = mk ? cityLabel(mk.slice(pref.length)) : ''; const code = label ? MUNI[pref + label] : ''; const job = (r.jobs || []).length === 1 ? r.jobs[0] : ''; const src = 'd' + AREA_CODE[r.areaKey || curArea()] + '0x'; let q = ''; if (PREF_PARAM[pref]) { q = '&pref=' + PREF_PARAM[pref]; if (code) q += '&c=' + code; if (job) q += '&j=' + (job === '介護' ? 'k' : 'n'); } const text = (oneHead(telCalled) + '\n' + ONE_FORM).split('{場所}').join(label || pref || 'お住まいの地域').split('{職種}').join(job || '看護・介護') + '\nhttps://fs-kansai-line.pages.dev/?src=' + src + q + '\n' + ONE_STOP; queue.push({ seg: 0, ab: 'x', src, text, people: picked.slice(0, 1), done: false, label: '1人あて' }); } }
-else if (st.one && st.byCity && st.area !== '距離' && !HASH.tel) { groupQueue(picked); }
-else if (st.one && FAB_ON()) { if (picked.length) { const B = Math.max(1, Math.min(1000, Number(st.batch) || 300)); for (const ab of ['a', 'b', 'c']) { const people = picked.filter((_, i) => 'abc'[i % 3] === ab); if (!people.length) continue; const m = msgFor(0, ab, HASH.tel ? people[0].areaKey : null); const parts = Math.ceil(people.length / B); for (let k = 0; k < parts; k++) queue.push({ seg: 0, ab, src: m.src, text: m.text, people: people.slice(k * B, (k + 1) * B), done: false, label: '文面' + FAB[ab].name, part: parts > 1 ? `（${k + 1}／${parts}回目）` : '' }); } } }
+else if (st.one && st.byCity && st.area !== '距離' && !HASH.tel && DEST() === 'lp') { groupQueue(picked); }
+else if (st.one && FAB_ON()) { if (picked.length) { const B = Math.max(1, Math.min(1000, Number(st.batch) || 300)); for (const ab of ['a', 'b', 'c']) { const people = picked.filter((_, i) => 'abc'[i % 3] === ab); if (!people.length) continue; const m = msgFor(0, ab, HASH.tel ? people[0].areaKey : null); const parts = Math.ceil(people.length / B); for (let k = 0; k < parts; k++) queue.push({ seg: 0, ab, src: m.src, text: m.text, people: people.slice(k * B, (k + 1) * B), done: false, label: '文面' + FAB[ab].name + (DEST() === 'lp' ? '' : '→' + DEST_NAME[DEST()]), part: parts > 1 ? `（${k + 1}／${parts}回目）` : '' }); } } }
 else if (st.one) { if (picked.length) { const m = msgFor(0, 'x', HASH.tel ? picked[0].areaKey : null); const B = Math.max(1, Math.min(1000, Number(st.batch) || 300)); const parts = Math.ceil(picked.length / B); for (let k = 0; k < parts; k++) queue.push({ seg: 0, ab: 'x', src: m.src, text: m.text, people: picked.slice(k * B, (k + 1) * B), done: false, part: parts > 1 ? `（${k + 1}／${parts}回目）` : '' }); } }
 else for (let sg = 1; sg <= 6; sg++) { const ps = picked.filter(p => p.seg === sg); if (!ps.length) continue; for (const ab of ['a', 'b']) { const people = ps.filter((_, i) => (i % 2 === 0) === (ab === 'a')); if (!people.length) continue; const m = msgFor(sg, ab, HASH.tel ? people[0].areaKey : null); queue.push({ seg: sg, ab, src: m.src, text: m.text, people, done: false }); } }
 const segCount = {}; pool.forEach(c => segCount[c.seg] = (segCount[c.seg] || 0) + 1);

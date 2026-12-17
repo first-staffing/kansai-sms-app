@@ -1325,7 +1325,7 @@ const near = cases.filter(c => c.lat && (c.job === '介護' || c.job === '看護
 const seen = new Set(); for (const { c } of near) { const k = (c.svc || c.ft || '') + '|' + (c.city || cityOf(c.a)); if (seen.has(k)) continue; seen.add(k); pick.push(c); if (pick.length >= 3) break; } // 新しい順に、種類と場所が重ならない3件
 memoApply([{ cases: pick, note: 'x' }]); }
 const say2 = (m, bad, manual) => say((!pick.length && /^文面を入れました/.test(m) ? '近くに30日以内の案件が無かったため、地域の求人の案内文にしました。\n' : '') + m, bad, manual);
-await followInPage(A, pick.map(c => c.id), true, say2, 'line', !!load('fsDig.assist', {}).fnames, { hk, pendN: pend.length });
+await followInPage(A, pick.map(c => c.id), true, say2, 'line', !!load('fsDig.assist', {}).fnames, { hk, pendN: pend.length, cases: pick }); // 同じ施設の古い募集や別職種の募集が混ざらないよう、選んだ行そのものを渡す
 } catch (er) { say('エラー：' + er.message, true); } finally { try { one.end(); } catch (e) {} }
 }
 async function followInPage(A, ids, called, say, mode, names, pre) {
@@ -1336,7 +1336,7 @@ if (line && !(st.lineUrl || '').trim()) { say('公式LINEのURLが未設定で�
 if (window.__fsdigArm && !window.__fsdigArm.done) { window.__fsdigArm.done = true; }
 const pend = pre ? { length: pre.pendN } : load(PENDKEY, []); const hk = pre ? pre.hk : fsHankyo(pend.length ? pend : undefined); hk.catch(() => {}); // クリックの中で呼ぶ（反響管理の小窓）
 say('確認しています…（配信停止・NGリスト・連絡制限）');
-let cs = []; try { CASES = await loadCases(); cs = CASES.filter(c => ids.includes(c.id)); } catch (er) { say(er.message, true); return; }
+let cs = []; try { CASES = await loadCases(); cs = (pre && pre.cases) ? pre.cases.slice() : CASES.filter(c => ids.includes(c.id)); } catch (er) { say(er.message, true); return; }
 let jobText = ''; const listed = line && cs.length > 0;
 if (!cs.length && line) { // 案件を選ばずにLINEへ誘導：その人の住所と応募職種で文面を作る
 const pref = KANSAI.find(p => guessAddr((A.addr || '').replace(/\s+/g, '')).startsWith(p)) || ''; const full = guessAddr((A.addr || '').replace(/\s+/g, ''));
